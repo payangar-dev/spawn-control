@@ -86,11 +86,11 @@ Un fichier JSON, produit par l'éditeur web.
 }
 ```
 
-Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modificateur d'intérieur ou de météo (`=`, `+`, `x`), et une combinaison lune+intérieur l'emporte sur tout. La vue « par intérieur » de l'éditeur lit la même table que la vue « par lune ». Le pré-réglage initial se génère depuis `modpacks/v81-immersion/fauna/dataset.json` du dépôt `lethal`.
+Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modificateur d'intérieur ou de météo (`=`, `+`, `x`), et une combinaison lune+intérieur l'emporte sur tout. La vue « par intérieur » de l'éditeur lit la même table que la vue « par lune ». Le pré-réglage initial reproduit l'état du jeu : il se génère depuis la couche `current` de `modpacks/v81-immersion/fauna/dataset.json` et `levers.json`, et depuis `interiors/dataset.json`, dans le dépôt `lethal`. La couche `proposed` (passe de thématisation en relecture) n'est pas l'état du jeu. À terme, cette config pourrait devenir le seul levier de `tools/fauna_apply.py`, à la place d'une trentaine de fichiers de config.
 
 ## Interactions connues avec le pack
 
-- **JPOG Genesis** réécrit les monstres extérieurs de Genesis après nous (prefix de `PredictAllOutsideEnemies`). Passer sa config à `OutsideEnemies = Vanilla` et mettre les dinosaures dans la nôtre.
+- **JPOG Genesis** réécrit les monstres extérieurs de Genesis après nous (prefix de `PredictAllOutsideEnemies`). Passer sa config à `OutsideEnemies = Vanilla`, et reproduire exactement la règle validée du pack dans la nôtre : dehors sur Genesis, uniquement T-rex 40 et Raptor 80 ; de jour, Stégosaure 60 et le bétail ; dinosaures absents de toutes les autres lunes (`JPOGGenesis.cfg` du profil, relu le 9 décembre).
 - **Biodiversity** change le poids du Coil Crab selon l'orage, au même endroit.
 - **Contracted** (Containment Breach, Whistleblower) et **LethalCCTV** tirent des monstres par index dans la liste intérieure en cours de partie : ne jamais reconstruire les listes après l'atterrissage.
 - **Type05** place ses corps endormis dans son propre postfix de `RefreshEnemiesList` (priorité la plus basse), donc après nous : absent ou à 0 dans notre liste intérieure, il ne pose aucun corps (observé dans le spike). Sinon, le nombre de corps vient de sa config selon le risque de la lune (2, 3 ou 4), et un corps se réveille quand le tirage d'une vague le choisit.
