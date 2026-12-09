@@ -2,68 +2,103 @@
 
 Mod BepInEx pour Lethal Company v81. Il remplace les règles de spawn des monstres et le choix des intérieurs par une seule config, quel que soit le système qui a enregistré le contenu : vanilla, LethalLevelLoader, LethalLib, DawnLib, ou les configs propres à chaque mod.
 
-État : brouillon du 9 décembre 2026, après le spike (`spike/`). Rien de la v1 n'est écrit.
+État au 9 décembre 2026 : conception relue à froid (point de vue d'un développeur du jeu et de l'écosystème), après un spike validé côté hôte (branche `spike`). Rien de la v1 n'est écrit.
 
 ## Décisions
 
 - **Par défaut, le mod ne change rien.** Installé avec sa config par défaut, le jeu se comporte exactement comme sans lui : une valeur absente de la config garde ce que le jeu et les autres mods ont calculé. Le mod ne livre aucun réglage propre à un modpack ; chaque modpack ou joueur écrit les siens.
-- La config de l'hôte fait foi. Elle remplace les réglages de spawn des autres systèmes pour tout ce qu'elle couvre.
-- Monstres intérieurs : poids par lune × intérieur. Monstres extérieurs et de jour : poids par lune × météo, n'importe quelle météo, moddée ou non.
+- La config de l'hôte fait foi. Tous les joueurs ont le mod et la même config ; le mod le vérifie à la connexion.
+- Quatre pools : intérieur, extérieur, jour, et moisissure (monstres nés des plaques de spores, dehors ; en vanilla, une liste globale et un budget fixe de 4, que le mod rend réglables par lune). Monstres intérieurs : poids par lune × intérieur. Monstres des trois pools du dehors : poids par lune × météo, n'importe quelle météo, moddée ou non.
+- Heures d'apparition : chaque monstre peut avoir une plage horaire, en heure de l'horloge du jeu (`"18:00"`), hors de laquelle il n'est pas tiré : monstres de nuit seulement, de jour seulement, etc. La conversion en temps du jeu se fait à l'exécution, ce qui suit les mods qui changent la durée des heures. La config par défaut reprend l'heure de départ vanilla des monstres de jour.
+- Monstre imposé par une lune (`specialEnemyRarity` : un monstre qui sort avec un pourcentage fixe à chaque vague, par-dessus les poids) : réglé par la config, qui peut le changer ou le supprimer. La config par défaut le reprend tel que le jeu le définit, donc rien ne change tant qu'on n'y touche pas.
+- Budget de diversité (v80 : coût payé à la première apparition d'une espèce dans la journée, budget par lune) : gardé tel quel, il fait partie du mode vanilla. Un autre mode pourra le revoir.
 - Intérieurs : la config dit quels intérieurs apparaissent sur quelles lunes, avec quel poids.
-- Le pool d'un monstre (intérieur, extérieur, jour) se décide dans la config, pas d'après le type du monstre. Un monstre qui apparaît à l'intérieur compte dans le budget intérieur, et sa mort rend la puissance à ce budget.
-- Rythme : intervalle entre vagues, et **un minimum et un maximum de monstres par vague**, par lune et par pool.
-- Plusieurs modes de spawn, interchangeables. La v1 ne livre que le mode **vanilla** : `MaxCount` compte les apparitions de la journée, vivantes ou mortes, et il est remis à zéro à l'atterrissage seulement. Les autres modes (par exemple un maximum de monstres vivants en même temps) viendront après.
-- Une liste qui s'épuise est acceptée : si tous les monstres d'un pool ont atteint leur maximum, plus rien n'apparaît, budget plein ou non. C'est la config qui le rend possible ou non. L'éditeur le signalera.
-- Durées exprimées en heures de jeu. Le mod lit la durée réelle d'une heure dans le jeu à chaque atterrissage, car des mods peuvent la changer.
+- Un monstre peut être placé dans un autre pool que le sien (intérieur, extérieur, jour), et il compte alors dans le budget du pool où il apparaît. Cela demande **StarlancerAIFix**, dépendance facultative : il corrige l'IA d'un monstre sorti de son milieu et rend la puissance au budget de l'endroit où il est apparu. Le mod ne refait pas ce travail. Sans StarlancerAIFix, une config qui change un monstre de pool est refusée avec un message clair. Le mod gère lui-même ce qui reste : un compteur journalier par monstre qui ne se remet pas à zéro quand un deuxième pool commence à spawner, et le refus des monstres à nid (Old Birds) hors du pool extérieur.
+- Rythme : intervalle entre vagues (en heures de jeu entières), minimum et maximum de monstres par vague, par lune et par pool.
+- Plusieurs modes de spawn, interchangeables. La v1 ne livre que le mode **vanilla** : `MaxCount` compte les apparitions de la journée, vivantes ou mortes. Les autres modes viendront après.
+- La lune défi hebdomadaire (classement entre joueurs) n'est pas touchée.
+- Une liste qui s'épuise est acceptée : si tous les monstres d'un pool ont atteint leur maximum, plus rien n'apparaît.
 
 ## Comment le jeu fait apparaître les monstres (vanilla)
 
 Vérifié dans le code décompilé de v81 et observé pendant le spike.
 
-À l'atterrissage, sur toutes les machines, le jeu choisit l'intérieur parmi `SelectableLevel.dungeonFlowTypes` (tirage pondéré sur la graine de la partie), le génère, puis appelle `RoundManager.RefreshEnemiesList`. Les spawns se font ensuite chez l'hôte seulement, par vagues :
+À l'atterrissage, sur toutes les machines, le jeu choisit l'intérieur parmi `SelectableLevel.dungeonFlowTypes` (tirage pondéré sur la graine de la partie), le génère, puis appelle `RoundManager.RefreshEnemiesList`. Cette méthode fixe aussi les budgets du jour, et tire la ruée d'un monstre et le brouillard intérieur. Les spawns se font ensuite chez l'hôte seulement, par vagues :
 
-1. Le jeu calcule un nombre N de monstres pour la vague : une valeur tirée autour de la courbe de la lune à cette heure, au moins égale au minimum, au plus égale au nombre de bouches libres.
-2. Il fait N tirages pondérés dans la liste du pool. Un monstre est écarté d'un tirage s'il a atteint son `MaxCount` de la journée, si sa puissance dépasse ce qui reste du budget, ou s'il est désactivé.
-3. Il s'arrête quand plus aucun monstre n'est éligible.
+1. Le jeu calcule un nombre N de monstres pour la vague, tiré autour de la courbe de la lune à cette heure, au moins égal au minimum, puis borné par le nombre de bouches libres.
+2. Il fait N tirages pondérés dans la liste du pool. Un monstre est écarté s'il a atteint son `MaxCount` de la journée, si sa puissance dépasse le budget restant, si son coût de diversité dépasse le budget de diversité, ou s'il est désactivé. Le budget se vérifie d'abord avec un compteur que les morts ne font jamais baisser ; le compteur remboursé ne sert que quand plus rien ne passe.
+3. Il s'arrête au premier tirage sans candidat.
 
-La mort d'un monstre libère sa puissance, pas sa place dans `MaxCount`.
+Un tirage peut faire sortir plusieurs monstres (`spawnInGroupsOf`). Les Old Birds n'apparaissent que là où un nid a été prévu à l'atterrissage.
 
 ## Architecture
 
-| Point d'accroche (Harmony) | Rôle | Statut |
-|---|---|---|
-| Prefix de `RoundManager.GenerateNewFloor`, toutes les machines | Remplacer les intérieurs candidats de la lune | Prouvé par le spike (hôte) |
-| Postfix de `RoundManager.RefreshEnemiesList`, priorité haute, toutes les machines | Reconstruire les trois listes, fixer budgets et intervalle, recaler l'index de ruée | Prouvé par le spike (hôte) |
-| Prefix et postfix de `PlotOutEnemiesForNextHour` et de `SpawnEnemiesOutside` (et équivalent de jour) | Minimum et maximum par vague | Minimum prouvé ; maximum à construire |
-| `EnemyAI.SubtractFromPowerLevel` | Rendre la puissance au budget du pool d'apparition | À construire |
+### État d'origine et restauration
 
-Le mode de spawn est une interface. Le mode vanilla s'appuie sur la boucle du jeu et ne la remplace pas : SpawnCycleFixes, BackToTheVents, Type05, Phenomena et LethalCCTV s'accrochent tous à ses méthodes.
+Les listes des lunes, leurs budgets, l'intervalle entre vagues et la puissance ou le maximum des monstres vivent dans des objets du jeu partagés pendant toute la session : le jeu ne les remet jamais à leur état d'origine. Le mod photographie une fois l'état d'origine de tout ce qu'il touche, après le gel des registres de DawnLib et avant sa première application. À chaque atterrissage, il recalcule depuis cette photo, les poids dynamiques du jour et la config. Il restaure tout à la fin de la journée, comme JLL le fait pour ses propres réglages par lune.
+
+### Points d'accroche (Harmony)
+
+| Où | Quand, où | Rôle |
+|---|---|---|
+| `DungeonManager.GetValidExtendedDungeonFlows` (LethalLevelLoader) | postfix, hôte | Intérieurs : l'hôte choisit, LethalLevelLoader transmet aux clients |
+| `RoundManager.GenerateNewFloor` | prefix, toutes les machines | Intérieurs, quand le choix ne passe pas par LethalLevelLoader (vanilla, ou DawnLib qui retire son patch) |
+| `RoundManager.RefreshEnemiesList` | postfix priorité haute, toutes les machines | Listes, budgets, intervalle, `PowerLevel` et `MaxCount` ; préserve la ruée |
+| `AssignRandomEnemyToVent`, `SpawnRandomOutsideEnemy`, `SpawnRandomDaytimeEnemy` | prefix, hôte | Maximum par vague : un compteur par vague, renvoie `false` une fois le maximum atteint, ce qui termine proprement la boucle vanilla |
+| `PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside` | prefix et postfix, hôte | Minimum par vague, réappliqué à chaque vague (le jour n'a pas de minimum en vanilla : tirages ajoutés en postfix) |
+| `PredictAllOutsideEnemies` | avant lui, hôte | Minimum extérieur pris en compte pour prévoir les nids d'Old Birds |
+| `SpawnWeedEnemies`, `SpawnRandomWeedEnemy` | prefix, hôte | Pool moisissure : liste et budget de la lune à la place de la liste globale et du plafond de 4 (SpawnCycleFixes transpile déjà `SpawnWeedEnemies`) |
+| tirage de chaque pool | avant chaque vague, hôte | Plages horaires : poids mis à 0 hors plage, sans changer l'ordre des listes |
+
+Le minimum est un nombre de tentatives : il reste borné par les bouches libres et par les candidats éligibles. L'éditeur l'affiche ainsi.
+
+### Listes : modifier sans réordonner
+
+Le mod garde chaque entrée existante à sa place et ne change que son poids. Un monstre ajouté va en fin de liste ; un monstre retiré passe à 0 sans quitter la liste. Les index des entrées d'origine restent ainsi identiques chez tous les joueurs, ce qui protège le son des bouches chez les clients et les mods qui tirent par index (Contracted, LethalCCTV, Phenomena). L'index de la ruée se recale par type de monstre.
+
+Par pool et par lune, la config est fusionnée par défaut : les monstres qu'elle ne cite pas gardent le poids calculé par le jeu. Une option `exclusive` ne garde que les monstres cités.
+
+### Identifiants
+
+Les monstres se résolvent par leurs objets (`enemyPrefab` → `EnemyAI.enemyType`), jamais par le nom affiché : certains existent en double (Butler Bees, RadMech, Cadaver Bloom). La config les désigne par leur clé DawnLib (`lethal_company:flowerman`, `genericinteriorsbunker:bunkerflow`). Ces clés peuvent changer si un mod change de bibliothèque ou renomme un monstre : la config accepte des alias, et chaque clé non résolue est signalée dans le log, jamais ignorée en silence.
 
 ### Découverte
 
-Les registres de DawnLib (`LethalContent.Enemies`, `Dungeons`, `Moons`, `Weathers`) et de WeatherRegistry couvrent le contenu installé. Sur le profil de test du spike (environ 160 mods) : 115 des 116 monstres (manque `Rock` de Biodiversity), les 16 intérieurs, 24 lunes, 23 météos. Les clés DawnLib servent d'identifiants dans la config (`lethal_company:flowerman`, `genericinteriorsbunker:bunkerflow`). Au lancement, le mod écrit à côté de la config un relevé de tout ce qu'il a trouvé (monstres, intérieurs, lunes, météos, avec les valeurs observées à l'atterrissage) pour savoir quoi régler. Ce relevé ne règle rien : seule la config agit.
+Les registres de DawnLib (`LethalContent.Enemies`, `Dungeons`, `Moons`, `Weathers`) et de WeatherRegistry couvrent le contenu installé. Sur le profil de test du spike (environ 160 mods) : 115 des 116 monstres (manque `Rock` de Biodiversity), 16 intérieurs, 24 lunes, 23 météos.
+
+Le mod écrit à côté de la config un relevé de ce qu'il a trouvé, pour savoir quoi régler. Ce relevé ne règle rien. Les poids DawnLib dépendent de la lune, de l'intérieur, de la météo et du prix de la route : le relevé évalue leur fonction de poids sur chaque combinaison, plutôt que de recopier ce qu'un seul atterrissage a donné.
 
 ### Multijoueur
 
-L'hôte envoie sa config aux clients à la connexion. Tous les joueurs doivent avoir le mod. Les listes doivent être identiques, **dans le même ordre**, sur toutes les machines : pour un monstre intérieur, l'hôte n'envoie aux clients que sa position dans la liste (`EnemyVent.SyncVentSpawnTimeClientRpc`).
+- **Ce qui doit être identique** : l'intérieur (sinon chaque joueur génère un bâtiment différent), et l'ordre de la liste intérieure. Tout le reste (vagues, budgets, minimum et maximum) ne tourne que chez l'hôte.
+- **Présence et version** : le mod se déclare « requis chez tous » via LobbyCompatibility, la convention de l'écosystème. L'hôte envoie aux clients sa config, sa version et une empreinte ; un joueur sans le mod ou avec une autre empreinte ne peut pas atterrir.
+- **Transport** : un message réseau nommé de Netcode (`CustomMessagingManager`, livraison fragmentée), envoyé à la connexion et à chaque rechargement de la config chez l'hôte. CSync ne convient pas : une valeur y est limitée à 512 octets.
+- **Remboursement de puissance** : `SubtractFromPowerLevel` tourne sur toutes les machines. Toute logique du mod qui s'y accroche ne s'exécute que chez l'hôte.
+
+### Fichiers
+
+- `spawn-control.cfg` (BepInEx, visible dans LethalConfig) : activé, logs détaillés, nom du fichier de config.
+- `spawn-control.json` : la config, produite par l'éditeur web.
+- `spawn-control.discovery.json` : le relevé.
 
 ## Modèle de config (esquisse)
-
-Un fichier JSON, produit par l'éditeur web.
 
 ```json
 {
   "schema": "spawn-control",
   "schema_version": 1,
   "mode": "vanilla",
+  "aliases": { "lethal_lib:locker": "unknown_lib:locker" },
   "moons": {
     "lethal_company:titan": {
       "interiors": { "lethal_company:facility": 100, "genericinteriorsbunker:bunkerflow": 30 },
       "wave_interval_hours": 2,
+      "forced_enemy": { "enemy": "lethal_company:nutcracker", "chance": 0.2 },
       "pools": {
         "inside":  { "power": 14, "per_wave": [1, 4] },
-        "outside": { "power": 10, "per_wave": [0, 2] },
-        "daytime": { "power": 20, "per_wave": [0, 3] }
+        "outside": { "power": 10, "per_wave": [0, 2], "exclusive": true },
+        "daytime": { "power": 20, "per_wave": [0, 3] },
+        "weeds":   { "power": 4 }
       }
     }
   },
@@ -78,6 +113,7 @@ Un fichier JSON, produit par l'éditeur web.
       }
     },
     "lethal_company:mouthdog": {
+      "hours": ["18:00", "24:00"],
       "outside": {
         "moons": { "*": 10 },
         "weathers": { "eclipsed": "+30", "rainy": "x0.5" }
@@ -87,27 +123,34 @@ Un fichier JSON, produit par l'éditeur web.
 }
 ```
 
-Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modificateur d'intérieur ou de météo (`=`, `+`, `x`), et une combinaison lune+intérieur l'emporte sur tout. La vue « par intérieur » de l'éditeur lit la même table que la vue « par lune ».
+Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modificateur d'intérieur ou de météo (`=`, `+`, `x`), et une combinaison lune+intérieur l'emporte sur tout. Le bonus d'intérieur propre au jeu (`increasedChanceInterior`, ×1,5 ou +50) s'applique en plus au moment du tirage. La vue « par intérieur » de l'éditeur lit la même table que la vue « par lune ». L'éditeur refuse une lune dont tous les intérieurs sont à 0 : le jeu tirerait alors au hasard.
 
-## Interactions connues avec d'autres mods
+## Interactions connues avec d'autres mods et mécaniques
 
-- **JPOG Genesis**, réglé sur `OutsideEnemies = Dinosaurs`, réécrit les monstres extérieurs et de jour de Genesis après nous (prefix de `PredictAllOutsideEnemies`). Pour que notre config s'applique sur Genesis, il faut `OutsideEnemies = Vanilla`.
-- **Biodiversity** change le poids du Coil Crab selon l'orage, au même endroit.
-- **Contracted** (Containment Breach, Whistleblower) et **LethalCCTV** tirent des monstres par index dans la liste intérieure en cours de partie : ne jamais reconstruire les listes après l'atterrissage.
-- **Type05** place ses corps endormis dans son propre postfix de `RefreshEnemiesList` (priorité la plus basse), donc après nous : absent ou à 0 dans notre liste intérieure, il ne pose aucun corps (observé dans le spike). Sinon, le nombre de corps vient de sa config selon le risque de la lune (2, 3 ou 4), et un corps se réveille quand le tirage d'une vague le choisit.
-- **LethalLevelLoader** : pour une lune couverte par notre config, `Enable Content Configuration` devient inutile, et son bug du deuxième lobby (monstres LethalLib perdus) aussi.
-- **Ruée d'un monstre** (événement rare) : son index se recalcule après reconstruction. Codé dans le spike, pas observé.
-- **Éclipse** : impose un minimum de monstres par vague. Notre minimum s'y ajoute (le plus grand des deux).
+- **Ruée d'un monstre** : le jeu relève le budget intérieur dans `RefreshEnemiesList` (20 ou 30). Le mod le préserve au lieu de l'écraser. La lune défi, qui a ses propres ajustements, n'est pas touchée.
+- **StarlancerAIFix** : désactive le remboursement vanilla (`removedPowerLevel`) et rembourse selon l'endroit d'apparition. Le mod s'appuie dessus et n'ajoute pas son propre remboursement, pour ne jamais rembourser deux fois.
+- **SpawnCycleFixes** : réécrit les heures de spawn, ajoute une vague à l'ouverture, fait sortir des groupes par des bouches supplémentaires, remplace la prévision des nids, et compare les compteurs de puissance autour de `SubtractFromPowerLevel`. D'où le maximum appliqué au moment du spawn et le minimum extérieur appliqué avant la prévision des nids. Le sens d'« une vague » diffère avec ou sans lui.
+- **DawnLib** : recalcule les poids de ses monstres à chaque `RefreshEnemiesList` (avant notre postfix) et pendant une ruée désactive ceux dont son poids vaut 0. Ses monstres échappent à la remise à zéro du compteur journalier.
+- **JLL** (dépendance de nombreuses lunes moddées) : impose puissance et maximum par lune à la génération, puis restaure. **BarberFixes** réécrit le maximum du Barber à chaque vague. **JKConfig**, Locker, Biodiversity et d'autres écrivent `PowerLevel` et `MaxCount` depuis leurs configs. Le mod écrit après eux à l'atterrissage et signale dans le log une valeur qu'il retrouve changée à la vague suivante.
+- **Type05** place ses corps endormis dans son propre postfix de `RefreshEnemiesList` (priorité la plus basse), donc après nous : absent ou à 0 dans notre liste intérieure, il n'en pose aucun (observé dans le spike). Sinon, leur nombre vient de sa config selon le risque de la lune.
+- **Contracted**, **LethalCCTV**, **Phenomena** : tirent par index dans la liste intérieure en cours de partie ; la règle « modifier sans réordonner » les protège.
+- **JPOG Genesis**, réglé sur `OutsideEnemies = Dinosaurs`, réécrit l'extérieur et le jour de Genesis après nous. Pour que notre config s'applique sur Genesis, il faut `OutsideEnemies = Vanilla`.
+- **Biodiversity** change le poids du Coil Crab selon l'orage, au même endroit que Genesis.
+- **LethalLevelLoader** : `Enable Content Configuration` devient inutile pour une lune couverte par notre config, et son bug du deuxième lobby aussi. Son score de difficulté des lunes lit les listes et budgets : il reflétera nos réglages.
+- **Éclipse**, appareil retiré, fin de quota : le jeu impose ses propres minimums par vague. Le mod garde le plus grand des deux, réappliqué à chaque vague.
+- Les hooks MonoMod (DawnLib) n'apparaissent pas dans les index Harmony : le mod journalise l'ordre réellement observé au lieu de s'en remettre aux priorités.
 
 ## Reste à vérifier
 
-- L'ordre des listes chez un client : partie à deux.
-- Le maximum par vague : comment l'appliquer sans casser le calcul de puissance.
+- Le choix de l'intérieur et l'ordre des listes chez un client : partie à deux.
+- Le chemin réel du choix d'intérieur avec LethalLevelLoader et DawnLib ensemble.
+- Le plafond de 4 du pool moisissure : où il est codé, et comment le rendre réglable à côté du transpiler de SpawnCycleFixes.
+- Quelles lunes, vanilla ou moddées, définissent un monstre imposé.
+- Un joueur qui rejoint en cours de partie (LobbyControl, LateCompany).
 - Quels mods changent la durée d'une heure ou la vitesse du jour.
-- Le choix de l'intérieur chez un client : le spike ne l'a observé que chez l'hôte.
 
 ## Hors v1
 
 - Autres modes de spawn, dont un maximum de monstres vivants en même temps.
-- Population initiale : N monstres déjà placés dans le niveau à l'atterrissage, hors des bouches, tirés avec les mêmes poids et budgets. En vanilla, seuls la première vague, les nids d'Old Birds et des mécaniques de mods (corps de Type05) existent dès le départ.
-- Météo sur les monstres intérieurs, interface en jeu.
+- Population initiale : N monstres déjà placés dans le niveau à l'atterrissage, hors des bouches, tirés avec les mêmes poids et budgets.
+- Météo sur les monstres intérieurs, interface en jeu, intervalle fractionnaire entre vagues.
