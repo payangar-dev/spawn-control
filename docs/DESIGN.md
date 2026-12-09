@@ -6,6 +6,7 @@ Mod BepInEx pour Lethal Company v81. Il remplace les règles de spawn des monstr
 
 ## Décisions
 
+- **Par défaut, le mod ne change rien.** Installé avec sa config par défaut, le jeu se comporte exactement comme sans lui : une valeur absente de la config garde ce que le jeu et les autres mods ont calculé. Le mod ne livre aucun réglage propre à un modpack ; chaque modpack ou joueur écrit les siens.
 - La config de l'hôte fait foi. Elle remplace les réglages de spawn des autres systèmes pour tout ce qu'elle couvre.
 - Monstres intérieurs : poids par lune × intérieur. Monstres extérieurs et de jour : poids par lune × météo, n'importe quelle météo, moddée ou non.
 - Intérieurs : la config dit quels intérieurs apparaissent sur quelles lunes, avec quel poids.
@@ -40,7 +41,7 @@ Le mode de spawn est une interface. Le mode vanilla s'appuie sur la boucle du je
 
 ### Découverte
 
-Les registres de DawnLib (`LethalContent.Enemies`, `Dungeons`, `Moons`, `Weathers`) et de WeatherRegistry couvrent le pack. Relevé du spike : 115 des 116 monstres (manque `Rock` de Biodiversity), les 16 intérieurs, 24 lunes, 23 météos. Les clés DawnLib servent d'identifiants dans la config (`lethal_company:flowerman`, `genericinteriorsbunker:bunkerflow`). Au lancement, le mod ajoute à la config ce qui n'y est pas encore, sans toucher au reste.
+Les registres de DawnLib (`LethalContent.Enemies`, `Dungeons`, `Moons`, `Weathers`) et de WeatherRegistry couvrent le contenu installé. Sur le profil de test du spike (environ 160 mods) : 115 des 116 monstres (manque `Rock` de Biodiversity), les 16 intérieurs, 24 lunes, 23 météos. Les clés DawnLib servent d'identifiants dans la config (`lethal_company:flowerman`, `genericinteriorsbunker:bunkerflow`). Au lancement, le mod écrit à côté de la config un relevé de tout ce qu'il a trouvé (monstres, intérieurs, lunes, météos, avec les valeurs observées à l'atterrissage) pour savoir quoi régler. Ce relevé ne règle rien : seule la config agit.
 
 ### Multijoueur
 
@@ -86,15 +87,15 @@ Un fichier JSON, produit par l'éditeur web.
 }
 ```
 
-Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modificateur d'intérieur ou de météo (`=`, `+`, `x`), et une combinaison lune+intérieur l'emporte sur tout. La vue « par intérieur » de l'éditeur lit la même table que la vue « par lune ». Le pré-réglage initial reproduit l'état du jeu : il se génère depuis la couche `current` de `modpacks/v81-immersion/fauna/dataset.json` et `levers.json`, et depuis `interiors/dataset.json`, dans le dépôt `lethal`. La couche `proposed` (passe de thématisation en relecture) n'est pas l'état du jeu. À terme, cette config pourrait devenir le seul levier de `tools/fauna_apply.py`, à la place d'une trentaine de fichiers de config.
+Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modificateur d'intérieur ou de météo (`=`, `+`, `x`), et une combinaison lune+intérieur l'emporte sur tout. La vue « par intérieur » de l'éditeur lit la même table que la vue « par lune ».
 
-## Interactions connues avec le pack
+## Interactions connues avec d'autres mods
 
-- **JPOG Genesis** réécrit les monstres extérieurs de Genesis après nous (prefix de `PredictAllOutsideEnemies`). Passer sa config à `OutsideEnemies = Vanilla`, et reproduire exactement la règle validée du pack dans la nôtre : dehors sur Genesis, uniquement T-rex 40 et Raptor 80 ; de jour, Stégosaure 60 et le bétail ; dinosaures absents de toutes les autres lunes (`JPOGGenesis.cfg` du profil, relu le 9 décembre).
+- **JPOG Genesis**, réglé sur `OutsideEnemies = Dinosaurs`, réécrit les monstres extérieurs et de jour de Genesis après nous (prefix de `PredictAllOutsideEnemies`). Pour que notre config s'applique sur Genesis, il faut `OutsideEnemies = Vanilla`.
 - **Biodiversity** change le poids du Coil Crab selon l'orage, au même endroit.
 - **Contracted** (Containment Breach, Whistleblower) et **LethalCCTV** tirent des monstres par index dans la liste intérieure en cours de partie : ne jamais reconstruire les listes après l'atterrissage.
 - **Type05** place ses corps endormis dans son propre postfix de `RefreshEnemiesList` (priorité la plus basse), donc après nous : absent ou à 0 dans notre liste intérieure, il ne pose aucun corps (observé dans le spike). Sinon, le nombre de corps vient de sa config selon le risque de la lune (2, 3 ou 4), et un corps se réveille quand le tirage d'une vague le choisit.
-- **LethalLevelLoader** : `Enable Content Configuration` devient inutile, et le bug du deuxième lobby (monstres LethalLib perdus) disparaît avec.
+- **LethalLevelLoader** : pour une lune couverte par notre config, `Enable Content Configuration` devient inutile, et son bug du deuxième lobby (monstres LethalLib perdus) aussi.
 - **Ruée d'un monstre** (événement rare) : son index se recalcule après reconstruction. Codé dans le spike, pas observé.
 - **Éclipse** : impose un minimum de monstres par vague. Notre minimum s'y ajoute (le plus grand des deux).
 
@@ -102,7 +103,7 @@ Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modif
 
 - L'ordre des listes chez un client : partie à deux.
 - Le maximum par vague : comment l'appliquer sans casser le calcul de puissance.
-- Quels mods du pack changent la durée d'une heure ou la vitesse du jour.
+- Quels mods changent la durée d'une heure ou la vitesse du jour.
 - Le choix de l'intérieur chez un client : le spike ne l'a observé que chez l'hôte.
 
 ## Hors v1
