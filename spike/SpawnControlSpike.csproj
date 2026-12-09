@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>SpawnControlSpike</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- Game and profile paths of this machine (spike only). -->
+    <GameManaged>C:\Program Files (x86)\Steam\steamapps\common\Lethal Company\Lethal Company_Data\Managed</GameManaged>
+    <Profile>$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\v81 - immersion\BepInEx</Profile>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="$(GameManaged)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(GameManaged)\DunGen.dll" Private="false" />
+    <Reference Include="$(GameManaged)\Unity.Netcode.Runtime.dll" Private="false" />
+    <Reference Include="$(GameManaged)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(GameManaged)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(GameManaged)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="$(Profile)\core\BepInEx.dll" Private="false" />
+    <Reference Include="$(Profile)\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(Profile)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.dll" Private="false" />
+    <Reference Include="$(Profile)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.interfaces.dll" Private="false" />
+    <Reference Include="$(Profile)\plugins\mrov-WeatherRegistry\WeatherRegistry.dll" Private="false" />
+  </ItemGroup>
+</Project>

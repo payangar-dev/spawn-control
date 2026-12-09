@@ -1,0 +1,319 @@
+# EnemyType objects (Resources)
+Aloe	power=1	max=1	outside=False	daytime=False
+Anklager	power=1	max=1	outside=False	daytime=False
+AquaStingray	power=0,5	max=6	outside=False	daytime=False
+Arachnohead	power=1	max=3	outside=False	daytime=False
+Assimilated employee	power=3	max=8	outside=False	daytime=False
+Assimilated growth	power=2	max=1	outside=False	daytime=False
+Baboon hawk	power=0,5	max=15	outside=True	daytime=False
+Beacon angler	power=2	max=1	outside=True	daytime=False
+Beetle Bull	power=2	max=3	outside=True	daytime=True
+Black Cultist	power=0	max=8	outside=True	daytime=False
+Black Vulture	power=3	max=1	outside=False	daytime=False
+Blacksite Soldier	power=0	max=10	outside=True	daytime=False
+Blob	power=1	max=2	outside=False	daytime=False
+Blood Witch	power=2	max=1	outside=False	daytime=False
+BundyChainsaw	power=3	max=1	outside=True	daytime=False
+Bunker Spider	power=2	max=1	outside=False	daytime=False
+Bush Wolf	power=1	max=1	outside=True	daytime=False
+Butler	power=2	max=7	outside=False	daytime=False
+Butler Bees	power=2	max=1	outside=False	daytime=False
+Butler Bees	power=2	max=1	outside=False	daytime=False
+C.L.A.R.A	power=3	max=1	outside=False	daytime=False
+Cabinet	power=1	max=1	outside=False	daytime=False
+Cadaver Bloom	power=3	max=8	outside=False	daytime=False
+Cadaver Bloom	power=3	max=8	outside=False	daytime=False
+Cadaver Growths	power=2	max=1	outside=False	daytime=False
+Centipede	power=1	max=4	outside=False	daytime=False
+Clay Surgeon	power=1	max=1	outside=False	daytime=False
+Coil Crab	power=1	max=5	outside=True	daytime=True
+Corpse Crawler	power=1	max=2	outside=False	daytime=False
+CosmicFlowerman	power=3	max=1	outside=False	daytime=False
+Cow	power=1	max=5	outside=True	daytime=True
+Crawler	power=3	max=4	outside=False	daytime=False
+Creaker	power=1	max=10	outside=False	daytime=False
+Crestfowl	power=1	max=2	outside=True	daytime=True
+Crooked Choir	power=2	max=1	outside=False	daytime=False
+CryoStingray	power=0,5	max=6	outside=False	daytime=False
+Dark Spring	power=0	max=1	outside=False	daytime=False
+Docile Locust Bees	power=1	max=5	outside=True	daytime=True
+DroopMan	power=1	max=12	outside=False	daytime=False
+Duck	power=1	max=60	outside=False	daytime=False
+Earth Leviathan	power=2	max=3	outside=True	daytime=False
+Elder	power=3	max=1	outside=True	daytime=False
+Emma	power=2	max=1	outside=False	daytime=False
+Eye Monster	power=2	max=2	outside=False	daytime=False
+Feiopar	power=2	max=6	outside=True	daytime=False
+Floating head	power=3	max=1	outside=False	daytime=False
+Flowerman	power=3	max=1	outside=False	daytime=False
+ForestGiant	power=3	max=3	outside=True	daytime=False
+GiantKiwi	power=4	max=1	outside=True	daytime=True
+Gilded jester	power=3	max=1	outside=False	daytime=False
+Girl	power=2	max=1	outside=False	daytime=False
+Goat	power=1	max=5	outside=True	daytime=True
+Hailey	power=2	max=1	outside=False	daytime=False
+Harmonic	power=1,1	max=1	outside=False	daytime=False
+Hivegiant	power=3	max=1	outside=True	daytime=False
+Hoarding bug	power=1	max=10	outside=False	daytime=False
+Honey stinger	power=1	max=10	outside=False	daytime=False
+Hushdoll	power=2	max=1	outside=False	daytime=False
+Ice Leviathan	power=2	max=5	outside=True	daytime=False
+Infected Bunker Spider	power=2	max=1	outside=False	daytime=False
+IronBull	power=0,5	max=6	outside=False	daytime=False
+Jester	power=3	max=1	outside=False	daytime=False
+Jinn	power=2	max=1	outside=False	daytime=False
+Lasso	power=2	max=2	outside=False	daytime=False
+LavaStingray	power=0,5	max=6	outside=False	daytime=False
+Leaf boy	power=0,5	max=6	outside=True	daytime=True
+LightBat	power=0,5	max=12	outside=False	daytime=False
+Lightning Vulture	power=3	max=15	outside=True	daytime=False
+Locker	power=1	max=3	outside=False	daytime=False
+Maneater	power=2	max=1	outside=False	daytime=False
+Manticoil	power=1	max=16	outside=True	daytime=True
+Masked	power=1	max=10	outside=False	daytime=False
+Moder	power=3	max=1	outside=True	daytime=False
+MouthDog	power=2	max=8	outside=True	daytime=False
+Nasked	power=1	max=10	outside=True	daytime=False
+NightTerror	power=2	max=1	outside=False	daytime=False
+Nutcracker	power=1	max=10	outside=False	daytime=False
+Observer	power=1	max=3	outside=False	daytime=False
+Ogopogo	power=2	max=1	outside=True	daytime=True
+OilStingray	power=0,5	max=6	outside=False	daytime=False
+Passenger	power=2,5	max=1	outside=False	daytime=False
+Prototax	power=0,5	max=2	outside=True	daytime=True
+Puffer	power=1	max=2	outside=False	daytime=False
+Radhawk	power=3	max=8	outside=True	daytime=False
+RadMech	power=3	max=20	outside=True	daytime=False
+RadMech	power=3	max=20	outside=True	daytime=False
+Raptor	power=5	max=3	outside=True	daytime=False
+Red Cultist	power=0	max=8	outside=True	daytime=False
+Red Locust Bees	power=1	max=6	outside=True	daytime=True
+Red pill	power=2	max=0	outside=False	daytime=False
+Rock	power=10	max=3	outside=True	daytime=True
+SCP-427-1	power=3	max=1	outside=False	daytime=False
+Security Drone	power=0	max=4	outside=False	daytime=False
+Shy guy	power=3	max=1	outside=False	daytime=False
+Simon Says	power=2,5	max=1	outside=False	daytime=False
+Skinned	power=1	max=15	outside=False	daytime=False
+Skinned Crawler	power=3	max=4	outside=False	daytime=False
+Smile	power=0,5	max=2	outside=False	daytime=False
+Snatcher	power=3	max=4	outside=False	daytime=False
+Snipjack	power=2,5	max=2	outside=False	daytime=False
+Spring	power=1	max=5	outside=False	daytime=False
+Stegosaurus	power=3	max=3	outside=True	daytime=True
+Stingray	power=0,5	max=6	outside=False	daytime=False
+The Boiled One	power=2	max=1	outside=False	daytime=False
+The Congregation Ophanim	power=0	max=1	outside=True	daytime=False
+The Fiend	power=3	max=1	outside=False	daytime=False
+The Locust	power=3	max=1	outside=False	daytime=False
+The Swarm	power=2	max=4	outside=False	daytime=False
+Thing	power=2	max=1	outside=False	daytime=False
+T-rex	power=5	max=1	outside=True	daytime=False
+Tulip Snake	power=0,5	max=12	outside=True	daytime=True
+Type-05	power=3	max=1	outside=False	daytime=False
+Vecna	power=2	max=1	outside=False	daytime=False
+Vermin	power=0	max=8	outside=True	daytime=False
+Weeping	power=1	max=15	outside=False	daytime=False
+Whistleblower	power=0	max=1	outside=False	daytime=False
+White Cultist	power=0	max=3	outside=True	daytime=False
+WildBees	power=1	max=2	outside=True	daytime=True
+Yield Bird	power=3	max=10	outside=True	daytime=False
+# DawnLib enemies
+jpoggenesis:cow	Cow
+jpoggenesis:goat	Goat
+jpog_raptor:raptor	Raptor
+jpog_stego:stegosaurus	Stegosaurus
+jpog_trex:trex	T-rex
+lethalcctv:security_drone	Security Drone
+beacon_angler:beacon_angler	Beacon angler
+heavyitemscps:scpfourtwosevenone	SCP-427-1
+bloodwitch:blood_witch	Blood Witch
+clara:clara	C.L.A.R.A
+jinn:jinn	Jinn
+nightterror:nightterror	NightTerror
+observer:observer	Observer
+vecna:vecna	Vecna
+yfourngz_monsters:anklager	Anklager
+yfourngz_monsters:beetle_bull	Beetle Bull
+yfourngz_monsters:boiled_one	The Boiled One
+yfourngz_monsters:hushdoll	Hushdoll
+yfourngz_monsters:crestfowl	Crestfowl
+yfourngz_monsters:crooked_choir	Crooked Choir
+yfourngz_monsters:eye_monster	Eye Monster
+yfourngz_monsters:harmonic	Harmonic
+yfourngz_monsters:locust	The Locust
+yfourngz_monsters:moder	Moder
+yfourngz_monsters:passenger	Passenger
+yfourngz_monsters:snipjack	Snipjack
+yfourngz_monsters:simon_says	Simon Says
+yfourngz_monsters:typezerofive	Type-05
+lethal_company:red_pill	Red pill
+lethal_company:flowerman	Flowerman
+lethal_company:centipede	Centipede
+lethal_company:mouthdog	MouthDog
+lethal_company:crawler	Crawler
+lethal_company:hoarding_bug	Hoarding bug
+lethal_company:bunker_spider	Bunker Spider
+lethal_company:blob	Blob
+lethal_company:forestgiant	ForestGiant
+lethal_company:girl	Girl
+lethal_company:lasso	Lasso
+lethal_company:spring	Spring
+lethal_company:earth_leviathan	Earth Leviathan
+lethal_company:jester	Jester
+lethal_company:puffer	Puffer
+lethal_company:manticoil	Manticoil
+lethal_company:docile_locust_bees	Docile Locust Bees
+lethal_company:red_locust_bees	Red Locust Bees
+lethal_company:baboon_hawk	Baboon hawk
+lethal_company:nutcracker	Nutcracker
+lethal_company:masked	Masked
+lethal_company:radmech	RadMech
+lethal_company:butler	Butler
+lethal_company:butler_bees	Butler Bees
+lethal_company:tulip_snake	Tulip Snake
+lethal_company:clay_surgeon	Clay Surgeon
+lethal_company:maneater	Maneater
+lethal_company:giantkiwi	GiantKiwi
+lethal_company:stingray	Stingray
+lethal_company:bush_wolf	Bush Wolf
+lethal_company:feiopar	Feiopar
+lethal_company:cadaver_growths	Cadaver Growths
+lethal_company:cadaver_bloom	Cadaver Bloom
+lethallib:ogopogo	Ogopogo
+lethallib:vermin	Vermin
+lethallib:leaf_boy	Leaf boy
+lethallib:prototax	Prototax
+lethallib:coil_crab	Coil Crab
+lethallib:aloe	Aloe
+magicwesleysmod:aquastingray	AquaStingray
+magicwesleysmod:arachnohead	Arachnohead
+magicwesleysmod:assimilated_employee	Assimilated employee
+magicwesleysmod:assimilated_growth	Assimilated growth
+magicwesleysmod:corpse_crawler	Corpse Crawler
+magicwesleysmod:cosmicflowerman	CosmicFlowerman
+magicwesleysmod:creaker	Creaker
+magicwesleysmod:cryostingray	CryoStingray
+magicwesleysmod:dark_spring	Dark Spring
+magicwesleysmod:smile	Smile
+magicwesleysmod:droopman	DroopMan
+magicwesleysmod:duck	Duck
+magicwesleysmod:elder	Elder
+magicwesleysmod:floating_head	Floating head
+magicwesleysmod:gilded_jester	Gilded jester
+magicwesleysmod:hailey	Hailey
+magicwesleysmod:emma	Emma
+magicwesleysmod:honey_stinger	Honey stinger
+magicwesleysmod:lavastingray	LavaStingray
+magicwesleysmod:ice_leviathan	Ice Leviathan
+magicwesleysmod:infected_bunker_spider	Infected Bunker Spider
+magicwesleysmod:oilstingray	OilStingray
+magicwesleysmod:skinned_crawler	Skinned Crawler
+magicwesleysmod:snatcher	Snatcher
+mrsaltedbeefsmod:ironbull	IronBull
+mrsaltedbeefsmod:skinned	Skinned
+mrsaltedbeefsmod:weeping	Weeping
+nikkismod:nasked	Nasked
+unknownsmod:lightning_vulture	Lightning Vulture
+unknownsmod:hivegiant	Hivegiant
+unknownsmod:radhawk	Radhawk
+unknownsmod:yield_bird	Yield Bird
+unknownsmod:the_swarm	The Swarm
+unknownsmod:wildbees	WildBees
+lethallib:the_fiend	The Fiend
+lethallib:bundychainsaw	BundyChainsaw
+unknown_lib:blacksite_soldier	Blacksite Soldier
+unknown_lib:red_cultist	Red Cultist
+unknown_lib:black_cultist	Black Cultist
+unknown_lib:white_cultist	White Cultist
+unknown_lib:the_congregation_ophanim	The Congregation Ophanim
+lethallib:whistleblower	Whistleblower
+lethallib:locker	Locker
+lethallib:black_vulture	Black Vulture
+lethallib:lightbat	LightBat
+lethallib:shy_guy	Shy guy
+lethallib:cabinet	Cabinet
+lethallib:thing	Thing
+# DawnLib dungeons
+lethal_company:facility	Level1Flow
+lethal_company:mansion	Level2Flow
+lethal_company:facility_extra_large	Level1FlowExtraLarge
+lethal_company:facility_three_exits	Level1Flow3Exits
+lethal_company:mineshaft	Level3Flow
+fractured_complex:fracturedcomplexflow	FracturedComplexFlow
+genericinteriorsbunker:bunkerflow	BunkerFlow
+genericinteriorsdrandss:drainsflow	DrainsFlow
+genericinteriorsdrandss:substationflow	SubstationFlow
+genericinteriorsshandbr:backroomsflow	BackroomsFlow
+genericinteriorsshandbr:shflow	SHFlow
+genericinteriorstower:towerflow	TowerFlow
+magicwesleysmod:expandedfacility	ExpandedFacility
+magicwesleysmod:levelthreebutcoolflowrenewed	Level3ButCoolFlowRenewed
+magicwesleysmod:grandarmoryflowbackup	GrandArmoryFlowBackup
+nikkismod:slaughterhouseflow	SlaughterhouseFlow
+# DawnLib moons
+jovian_moon:jovian	005 Jovian
+jpoggenesis_moon:genesis	Genesis
+lethal_company:test	
+lethal_company:experimentation	41 Experimentation
+lethal_company:assurance	220 Assurance
+lethal_company:vow	56 Vow
+lethal_company:gordion	71 Gordion
+lethal_company:march	61 March
+lethal_company:adamance	20 Adamance
+lethal_company:rend	85 Rend
+lethal_company:dine	7 Dine
+lethal_company:offense	21 Offense
+lethal_company:titan	8 Titan
+lethal_company:artifice	68 Artifice
+lethal_company:liquidation	44 Liquidation
+lethal_company:embrion	5 Embrion
+extermin:extermin	89 Extermin
+mrsaltedbeefsmod:charmosa	196 Charmosa
+mrsaltedbeefsmod:granductor	33 Granductor
+mrsaltedbeefsmod:remains	916 Remains
+nikkismod:carapace	212 Carapace
+nikkismod:carnage	144 Carnage
+nikkismod:sorrow	83 Sorrow
+toastsmoons:torridity	143-Torridity
+# WeatherRegistry weathers
+None	None
+Dust Clouds	DustClouds
+Rainy	Rainy
+Stormy	Stormy
+Foggy	Foggy
+Flooded	Flooded
+Eclipsed	Eclipsed
+Earthquakes	Earthquakes
+Forsaken	Forsaken
+Hallowed	Hallowed
+Hurricane	Hurricane
+Minefield	Minefield
+Acid Rain	Acid Rain
+Gusty	Gusty
+Infested	Infested
+Cloudy	Cloudy
+Blackout	Blackout
+Meteor Shower	Meteor Shower
+Solar Flare	Solar Flare
+Heatwave	Heatwave
+Toxic Smog	Toxic Smog
+Snowfall	Snowfall
+Blizzard	Blizzard
+# RoundManager.dungeonFlowTypes
+0	Level1Flow
+1	Level2Flow
+2	Level1FlowExtraLarge
+3	Level1Flow3Exits
+4	Level3Flow
+5	FracturedComplexFlow
+6	BunkerFlow
+7	DrainsFlow
+8	SubstationFlow
+9	BackroomsFlow
+10	SHFlow
+11	TowerFlow
+12	ExpandedFacility
+13	Level3ButCoolFlowRenewed
+14	GrandArmoryFlowBackup
+15	SlaughterhouseFlow

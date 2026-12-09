@@ -1,0 +1,47 @@
+{
+  "forceInterior": {
+    "experimentation": "BunkerFlow"
+  },
+  "inside": {
+    "experimentation|bunkerflow": {
+      "Hoarding bug": 40,
+      "Locker": 40,
+      "Moder": 40
+    },
+    "experimentation": {
+      "Hoarding bug": 100
+    }
+  },
+  "outside": {
+    "experimentation|none": {
+      "ForestGiant": 100
+    },
+    "experimentation": {
+      "MouthDog": 100
+    },
+    "*|hurricane": {
+      "Baboon hawk": 100
+    },
+    "*|meteorshower": {
+      "Baboon hawk": 100
+    },
+    "*|earthquakes": {
+      "Baboon hawk": 100
+    }
+  },
+  "daytime": {
+    "experimentation": {
+      "Manticoil": 100
+    }
+  },
+  "insidePower": {
+    "experimentation": 20
+  },
+  "hoursBetweenWaves": 1,
+  "minInsidePerWave": {
+    "experimentation": 2
+  },
+  "minOutsidePerWave": {
+    "experimentation": 1
+  }
+}
