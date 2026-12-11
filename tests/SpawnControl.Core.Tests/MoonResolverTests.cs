@@ -40,6 +40,18 @@ namespace SpawnControl.Core.Tests
         }
 
         [Fact]
+        public void Per_wave_and_weed_power_are_read_per_moon_and_pool()
+        {
+            var config = TestConfigs.Valid("""
+                "moons": { "a:m": { "pools": { "inside": { "per_wave": [1, 4] }, "weeds": { "power": 7 } } } }
+                """);
+            Assert.Equal(new PerWave(1, 4), MoonResolver.PerWave(config, "A:M", Pool.Inside));
+            Assert.Null(MoonResolver.PerWave(config, "a:m", Pool.Outside));
+            Assert.Null(MoonResolver.PerWave(config, "a:other", Pool.Inside));
+            Assert.Equal(7, MoonResolver.Power(config, "a:m", Pool.Weeds));
+        }
+
+        [Fact]
         public void Aliases_resolve_one_hop()
         {
             var aliases = new System.Collections.Generic.Dictionary<string, string>(ContentKeys.Comparer) { ["a:old"] = "a:new" };

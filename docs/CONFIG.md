@@ -64,7 +64,7 @@ Each pool accepts:
 | Key | Value |
 |---|---|
 | `power` | Power budget of the pool for the day, whole number from 0 to 10000. For `weeds`, replaces the game's fixed budget of 4. |
-| `per_wave` | `[min, max]` spawn draws per wave, each from 0 to 20 (the game's own ceiling). One draw can bring a group for enemies that spawn in groups. `min` is a number of attempts: free vents, the power budget and eligible enemies still bound it. When the game raises its own minimum (eclipse, apparatus pulled, end of quota), the larger of the two applies; `max` still caps the wave. Not available for `weeds`. |
+| `per_wave` | `[min, max]` spawn draws per wave, each from 0 to 20 (the game's own ceiling). One draw can bring a group for enemies that spawn in groups, including the extra vents SpawnCycleFixes fills for a group: the group counts as one draw. `min` is a number of attempts: free vents, the power budget and eligible enemies still bound it, and a wave still ends at the first draw that finds nothing to spawn. When the game raises its own minimum (eclipse, apparatus pulled, end of quota), the larger of the two applies; `max` still caps the wave. The game has no minimum for `daytime`: the missing draws are made right after its own. The outside `min` also counts when the game places the Old Bird nests at landing (with SpawnCycleFixes on an eclipsed day, the eclipse's minimum is used there instead). Not available for `weeds`. |
 | `exclusive` | `true`: only the enemies this file weights on the moon can spawn in the pool; every other enemy of the game's list drops to 0. Default `false`: enemies this file does not mention keep the game's weight. |
 
 ## Enemies
@@ -94,7 +94,7 @@ Each pool accepts:
 |---|---|
 | `power` | Power the enemy costs, from 0 to 10000 (decimals allowed). |
 | `max_per_day` | How many can spawn in a day, whole number from 0 to 10000. |
-| `hours` | `["HH:MM", "HH:MM"]`, 24-hour clock as the game shows it. The enemy is not drawn outside this window. The start is included, the end excluded. The window runs forward on the clock from the start to the end, across midnight when the end comes first, and the day starts at 06:00: `["22:00", "02:00"]` runs across midnight, `["18:00", "06:00"]` runs from 18:00 to the end of the day, `["18:00", "10:00"]` allows 06:00 to 10:00 and 18:00 onward. The window follows mods that change the length or number of hours. |
+| `hours` | `["HH:MM", "HH:MM"]`, 24-hour clock as the game shows it. The enemy is not drawn outside this window. The start is included, the end excluded. The window runs forward on the clock from the start to the end, across midnight when the end comes first, and the day starts at 06:00: `["22:00", "02:00"]` runs across midnight, `["18:00", "06:00"]` runs from 18:00 to the end of the day, `["18:00", "10:00"]` allows 06:00 to 10:00 and 18:00 onward. The window follows mods that change the length or number of hours. Inside enemies are checked at the time their vent opens, outside ones when their wave is drawn. An enemy rush still brings its enemy outside its hours, as it does when its weight is 0. Daytime enemies still leave at the game's time whatever their window. |
 | `inside`, `outside`, `daytime`, `weeds` | Weight rules of the enemy in that pool, see below. |
 
 ### Weight rules

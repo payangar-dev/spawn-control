@@ -45,12 +45,16 @@ Les listes des lunes, leurs budgets, l'intervalle entre vagues et la puissance o
 | `RoundManager.GenerateNewFloor` | prefix, toutes les machines | Intérieurs, quand le choix ne passe pas par LethalLevelLoader (vanilla, ou DawnLib qui retire son patch) |
 | `RoundManager.RefreshEnemiesList` | postfix priorité haute, toutes les machines | Listes, budgets, intervalle, `PowerLevel` et `MaxCount` ; préserve la ruée |
 | `AssignRandomEnemyToVent`, `SpawnRandomOutsideEnemy`, `SpawnRandomDaytimeEnemy` | prefix, hôte | Maximum par vague : un compteur par vague, renvoie `false` une fois le maximum atteint, ce qui termine proprement la boucle vanilla |
-| `PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside` | prefix et postfix, hôte | Minimum par vague, réappliqué à chaque vague (le jour n'a pas de minimum en vanilla : tirages ajoutés en postfix) |
-| `PredictAllOutsideEnemies` | avant lui, hôte | Minimum extérieur pris en compte pour prévoir les nids d'Old Birds |
-| `SpawnWeedEnemies`, `SpawnRandomWeedEnemy` | prefix, hôte | Pool moisissure : liste et budget de la lune à la place de la liste globale et du plafond de 4 (SpawnCycleFixes transpile déjà `SpawnWeedEnemies`) |
-| tirage de chaque pool | avant chaque vague, hôte | Plages horaires : poids mis à 0 hors plage, sans changer l'ordre des listes |
+| `PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside` | prefix et finalizer (postfix pour le jour), hôte | Minimum par vague, réappliqué à chaque vague (le jour n'a pas de minimum en vanilla : tirages ajoutés en postfix) |
+| `PredictAllOutsideEnemies` | prefix priorité maximale et finalizer, hôte | Minimum extérieur pris en compte pour prévoir les nids d'Old Birds, avant le prefix de SpawnCycleFixes qui remplace la prévision (il impose ensuite le minimum de l'éclipse, par-dessus le nôtre, un jour d'éclipse) |
+| `SpawnRandomWeedEnemy` | prefix et finalizer, hôte | Pool moisissure : budget de la lune à la place du 4 codé en dur dans cette méthode. Pas de transpiler (SpawnCycleFixes et ButteryFixes transpilent `SpawnWeedEnemies`, DawnLib pose un hook IL sur `SpawnRandomWeedEnemy`) : le compteur `currentWeedEnemyPower` est décalé de 4 - budget le temps de l'appel. La liste de la lune remplace `RoundManager.WeedEnemies` à l'atterrissage, comme les autres pools |
+| `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside`, `SpawnWeedEnemies` ; `AssignRandomEnemyToVent` | prefix et finalizer, hôte | Plages horaires : poids mis à 0 hors plage le temps de la vague, sans changer l'ordre des listes. À l'intérieur, chaque tirage est jugé à l'heure d'ouverture de sa bouche |
 
 Le minimum est un nombre de tentatives : il reste borné par les bouches libres et par les candidats éligibles. L'éditeur l'affiche ainsi.
+
+Une vague d'un pool est un appel de sa méthode de vague ; un tirage est un appel de sa méthode de tirage, et un groupe (`spawnInGroupsOf`, ou les bouches supplémentaires que SpawnCycleFixes remplit pour un groupe) compte pour un tirage. Le minimum relève le champ du jeu (`minEnemiesToSpawn`, `minOutsideEnemiesToSpawn`) le temps de l'appel seulement, pour que les règles du jeu qui le lisent ou l'écrivent entre deux vagues (éclipse, appareil, fin de quota) voient toujours sa propre valeur. Une ligne Info résume chaque vague ; le détail est derrière les logs détaillés.
+
+Une plage horaire ne fait pas exception à la ruée : le monstre d'une ruée sort hors de sa plage comme il sort avec un poids à 0. La prévision des nids ne tient pas compte des plages horaires ni du maximum par vague (elle se fait en un seul appel à l'atterrissage) : elle peut prévoir plus de nids que de vagues n'en réveilleront.
 
 ### Listes : modifier sans réordonner
 
@@ -144,7 +148,6 @@ Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modif
 
 - Le choix de l'intérieur et l'ordre des listes chez un client : partie à deux.
 - Le chemin réel du choix d'intérieur avec LethalLevelLoader et DawnLib ensemble.
-- Le plafond de 4 du pool moisissure : où il est codé, et comment le rendre réglable à côté du transpiler de SpawnCycleFixes.
 - Quelles lunes, vanilla ou moddées, définissent un monstre imposé.
 - Un joueur qui rejoint en cours de partie (LobbyControl, LateCompany).
 - Quels mods changent la durée d'une heure ou la vitesse du jour.

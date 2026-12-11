@@ -22,6 +22,9 @@ namespace SpawnControl.Core
         /// <summary>The pool's power budget on the moon, or null to keep the game's.</summary>
         public static int? Power(SpawnConfig config, string moon, Pool pool) => config.Moon(moon)?.Pool(pool)?.Power;
 
+        /// <summary>The pool's draws per wave on the moon, or null to keep the game's.</summary>
+        public static PerWave? PerWave(SpawnConfig config, string moon, Pool pool) => config.Moon(moon)?.Pool(pool)?.PerWave;
+
         /// <summary>Whole game hours between two spawn waves on the moon, or null to keep the game's.</summary>
         public static int? WaveIntervalHours(SpawnConfig config, string moon) => config.Moon(moon)?.WaveIntervalHours;
     }

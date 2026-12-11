@@ -4,6 +4,7 @@ using System.Linq;
 using HarmonyLib;
 using SpawnControl.Content;
 using SpawnControl.Core;
+using SpawnControl.Spawning;
 
 namespace SpawnControl.Landing
 {
@@ -109,6 +110,7 @@ namespace SpawnControl.Landing
             ApplyForcedEnemy(level, index, config, moon);
             ApplyEnemyValues(index, config, lists.Where(l => l.list != null).SelectMany(l => l.list));
             ShareDailyCounts(config, lists.Where(l => l.list != null).Select(l => l.list), index, after);
+            StartWaves(config, index, moon, lists.Where(l => l.list != null).SelectMany(l => l.list));
         }
 
         /// <summary>
@@ -142,6 +144,7 @@ namespace SpawnControl.Landing
         {
             SharedCounts.Clear();
             EnemyValues.Clear();
+            WaveRules.Clear();
             if (Undo.IsEmpty)
             {
                 return;
@@ -315,6 +318,23 @@ namespace SpawnControl.Landing
                 }
             });
             Log.Info($"Waves on {moon}: every {hours.Value} hour(s).");
+        }
+
+        /// <summary>Hands today's draws per wave, weed budget and clock windows to the wave hooks (host only).</summary>
+        private static void StartWaves(SpawnConfig config, ContentIndex index, string moon, IEnumerable<SpawnableEnemyWithRarity> entries)
+        {
+            WaveRules.StartDay(config, index, moon, entries);
+            foreach (var pool in Pools.All)
+            {
+                if (MoonResolver.PerWave(config, moon, pool) is PerWave perWave)
+                {
+                    Log.Info($"{pool.JsonName()} draws per wave on {moon}: {perWave}.");
+                }
+            }
+            if (WaveRules.WeedBudget is int weeds)
+            {
+                Log.Info($"weeds power on {moon}: {weeds} (the game's is {WeedBudget.Vanilla}).");
+            }
         }
 
         /// <summary>
