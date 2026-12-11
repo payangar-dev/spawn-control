@@ -19,6 +19,7 @@ namespace SpawnControl.Content
 
         private readonly Dictionary<EnemyType, string> enemyKeys = new Dictionary<EnemyType, string>();
         private readonly Dictionary<string, DawnEnemyInfo> enemies = new Dictionary<string, DawnEnemyInfo>(ContentKeys.Comparer);
+        private readonly Dictionary<string, DungeonFlow> interiorFlows = new Dictionary<string, DungeonFlow>(ContentKeys.Comparer);
 
         private ContentIndex()
         {
@@ -38,7 +39,11 @@ namespace SpawnControl.Content
                 }
             }
             Moons = new SortedSet<string>(LethalContent.Moons.Values.Select(m => m.Key.ToString()), ContentKeys.Comparer);
-            Interiors = new SortedSet<string>(LethalContent.Dungeons.Values.Select(d => d.Key.ToString()), ContentKeys.Comparer);
+            foreach (var info in LethalContent.Dungeons.Values)
+            {
+                interiorFlows[info.Key.ToString()] = info.DungeonFlow;
+            }
+            Interiors = new SortedSet<string>(interiorFlows.Keys, ContentKeys.Comparer);
             Weathers = new SortedSet<string>(LethalContent.Weathers.Values.Select(w => w.Key.ToString()).Append(NoWeather), ContentKeys.Comparer);
         }
 
@@ -65,6 +70,9 @@ namespace SpawnControl.Content
         public IEnumerable<DawnEnemyInfo> EnemyInfos => enemies.Values;
 
         public bool HasEnemy(string key) => enemies.ContainsKey(key);
+
+        /// <summary>The DungeonFlow of an interior key, or null when no installed interior has it.</summary>
+        public DungeonFlow InteriorFlow(string key) => interiorFlows.TryGetValue(key, out var flow) ? flow : null;
 
         public DawnEnemyInfo EnemyInfo(string key) => enemies.TryGetValue(key, out var info) ? info : null;
 

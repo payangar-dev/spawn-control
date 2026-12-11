@@ -1,6 +1,6 @@
 # spawn-control.json reference
 
-The config file lives in `BepInEx/config/` (its name is set in `payangar.spawncontrol.cfg`). The host's file applies to the whole lobby.
+The config file lives in `BepInEx/config/` (its name is set in `payangar.spawncontrol.cfg`). The host's file applies to the whole lobby: the host sends it to every player when they join and each time the lever is pulled, and a player's own file is only used when they host. The host reads the file again when the lever is pulled, so it can be edited between two days.
 
 **Anything you leave out keeps the game's value**, including whatever other mods set. A config with only `schema` and `schema_version` changes nothing.
 
@@ -54,7 +54,7 @@ Unknown keys are errors, so a typo never goes unnoticed. JSON comments (`//`, `/
 
 | Key | Value |
 |---|---|
-| `interiors` | Interior key to weight (whole number, 0 to 100000). Only the listed interiors can appear on the moon. At least one weight must be above 0. |
+| `interiors` | Interior key to weight (whole number, 0 to 100000). Only the listed interiors can appear on the moon. At least one weight must be above 0. Interiors that are not installed are skipped; if none is installed, the game picks as usual. Every player must have the same listed interiors installed as the host: a player who does not is sent back to the menu with the differences. Not applied on the challenge moon. |
 | `wave_interval_hours` | Game hours between two spawn waves, whole number from 1 to 24. |
 | `forced_enemy` | The moon's forced enemy (the game's `specialEnemyRarity`). `{ "enemy": key, "chance": 0 to 1 }` sets it, `null` removes it. While the enemy can still be drawn, it gets `chance` of every inside draw in place of its own weight; at 1 it takes every draw and every wave has at least one draw; at 0 it keeps its own weight. The game only applies it to an enemy of the moon's inside pool whose weight is above 0 at that moment: give the enemy an inside weight on the moon if the game does not. |
 | `pools` | Settings per pool: `inside`, `outside` (night, outside), `daytime` (day, outside), `weeds` (enemies born from mold patches, outside). |

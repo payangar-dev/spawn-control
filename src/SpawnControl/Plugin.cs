@@ -1,6 +1,9 @@
+using System;
 using BepInEx;
 using HarmonyLib;
+using SpawnControl.Content;
 using SpawnControl.Core;
+using SpawnControl.Network;
 
 namespace SpawnControl
 {
@@ -46,9 +49,31 @@ namespace SpawnControl
                 return;
             }
 
-            // Read now so that config errors show in the log at startup; read again at each landing if it changed.
+            // Read now so that config errors show in the log at startup; read again each time the lever is pulled.
             ConfigStore.Refresh();
             Harmony.PatchAll(typeof(Plugin).Assembly);
+            if (Dependencies.IsLoaded(Dependencies.LethalLevelLoader))
+            {
+                try
+                {
+                    LethalLevelLoaderCompat.Patch(Harmony);
+                }
+                catch (Exception e)
+                {
+                    Log.Error("Patching LethalLevelLoader failed, its interior list is left as it computes it: " + e);
+                }
+            }
+            if (Dependencies.IsLoaded(Dependencies.LobbyCompatibility))
+            {
+                try
+                {
+                    LobbyCompatibilityCompat.Register();
+                }
+                catch (Exception e)
+                {
+                    Log.Error("Registering with LobbyCompatibility failed, the lobby list will not show a mismatch: " + e);
+                }
+            }
             Log.Info($"{Name} {PluginVersion.Value} loaded. Config: {JsonConfigPath}. StarlancerAIFix: {(Dependencies.IsLoaded(Dependencies.StarlancerAIFix) ? "present" : "absent")}.");
         }
     }

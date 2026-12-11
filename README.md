@@ -12,7 +12,7 @@ With its default config the mod changes nothing: the game behaves exactly as wit
 - DawnLib
 - Optional: WeatherRegistry, LethalLevelLoader, LobbyCompatibility, StarlancerAIFix
 
-Every player needs the mod. The host's config applies to everyone in the lobby.
+Every player needs the mod, at the host's version: the host refuses anyone else with a message explaining why. With LobbyCompatibility installed, the lobby list shows the mismatch before joining. The host's config applies to everyone in the lobby; players never need to copy it.
 
 ## Files
 

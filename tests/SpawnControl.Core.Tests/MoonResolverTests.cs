@@ -24,6 +24,21 @@ namespace SpawnControl.Core.Tests
         }
 
         [Fact]
+        public void Configured_interiors_gather_every_moon_table_without_zero_weights()
+        {
+            var config = TestConfigs.Valid("""
+                "aliases": { "old:bunker": "z:bunker" },
+                "moons": {
+                  "a:m": { "interiors": { "z:bunker": 30, "a:facility": 100, "m:mansion": 0 } },
+                  "a:n": { "interiors": { "A:FACILITY": 5, "old:bunker": 1 } },
+                  "a:o": { "wave_interval_hours": 1 }
+                }
+                """);
+            Assert.Equal(new[] { "a:facility", "z:bunker" }, MoonResolver.ConfiguredInteriors(config).OrderBy(k => k));
+            Assert.Empty(MoonResolver.ConfiguredInteriors(SpawnConfig.Neutral));
+        }
+
+        [Fact]
         public void Forced_enemy_is_kept_changed_or_removed()
         {
             var config = TestConfigs.Valid("""

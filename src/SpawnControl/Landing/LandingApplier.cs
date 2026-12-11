@@ -66,7 +66,7 @@ namespace SpawnControl.Landing
                 return;
             }
             DiscoveryWriter.TryWrite();
-            ConfigStore.Refresh();
+            // Not read again here: the host read it when the lever was pulled and sent that very config to the clients.
             var config = ConfigStore.Current;
             CheckConfig(config, index);
 
@@ -153,7 +153,8 @@ namespace SpawnControl.Landing
             Log.Debug("Game values restored.");
         }
 
-        private static DunGen.Graph.DungeonFlow CurrentFlow(RoundManager roundManager)
+        /// <summary>The interior the dungeon generator was set to, or null before one is chosen.</summary>
+        internal static DunGen.Graph.DungeonFlow CurrentFlow(RoundManager roundManager)
         {
             var runtime = roundManager.dungeonGenerator;
             return runtime != null && runtime.Generator != null ? runtime.Generator.DungeonFlow : null;

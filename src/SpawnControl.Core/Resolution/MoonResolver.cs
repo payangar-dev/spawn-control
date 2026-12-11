@@ -16,6 +16,12 @@ namespace SpawnControl.Core
             return table?.Where(i => i.Value > 0).OrderBy(i => i.Key, ContentKeys.Comparer).ToList();
         }
 
+        /// <summary>Every interior some moon's table of the config can draw (weight above 0).</summary>
+        public static IEnumerable<string> ConfiguredInteriors(SpawnConfig config) =>
+            config.Moons.Values
+                .SelectMany(m => m.Interiors?.Where(i => i.Value > 0).Select(i => i.Key) ?? Enumerable.Empty<string>())
+                .Distinct(ContentKeys.Comparer);
+
         /// <summary>The moon's forced enemy: null keeps the game's, <see cref="ForcedEnemySetting.None"/> removes it.</summary>
         public static ForcedEnemySetting? ForcedEnemy(SpawnConfig config, string moon) => config.Moon(moon)?.ForcedEnemy;
 

@@ -41,12 +41,15 @@ Les listes des lunes, leurs budgets, l'intervalle entre vagues et la puissance o
 
 | Où | Quand, où | Rôle |
 |---|---|---|
-| `DungeonManager.GetValidExtendedDungeonFlows` (LethalLevelLoader) | postfix, hôte | Intérieurs : l'hôte choisit, LethalLevelLoader transmet aux clients |
-| `RoundManager.GenerateNewFloor` | prefix, toutes les machines | Intérieurs, quand le choix ne passe pas par LethalLevelLoader (vanilla, ou DawnLib qui retire son patch) |
+| `DungeonManager.GetValidExtendedDungeonFlows` (LethalLevelLoader) | postfix, patché à la main si LethalLevelLoader est là | Intérieurs : LethalLevelLoader envoie, journalise et simule (commande `simulate`) la table de la config |
+| `RoundManager.GenerateNewFloor` | prefix priorité la plus haute et finalizer, toutes les machines | Intérieurs : la table de la config remplace celle de la lune le temps du tirage, quel que soit le chemin (voir « Choix de l'intérieur ») |
 | `RoundManager.RefreshEnemiesList` | postfix priorité haute, toutes les machines | Listes, budgets, intervalle, `PowerLevel` et `MaxCount` ; préserve la ruée |
 | `AssignRandomEnemyToVent`, `SpawnRandomOutsideEnemy`, `SpawnRandomDaytimeEnemy` | prefix, hôte | Maximum par vague : un compteur par vague, renvoie `false` une fois le maximum atteint, ce qui termine proprement la boucle vanilla |
 | `PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside` | prefix et finalizer (postfix pour le jour), hôte | Minimum par vague, réappliqué à chaque vague (le jour n'a pas de minimum en vanilla : tirages ajoutés en postfix) |
 | `PredictAllOutsideEnemies` | prefix priorité maximale et finalizer, hôte | Minimum extérieur pris en compte pour prévoir les nids d'Old Birds, avant le prefix de SpawnCycleFixes qui remplace la prévision (il impose ensuite le minimum de l'éclipse, par-dessus le nôtre, un jour d'éclipse) |
+| `GameNetworkManager.SetConnectionDataBeforeConnecting` | postfix, client | Version du mod ajoutée à la demande de connexion |
+| `GameNetworkManager.ConnectionApproval` | postfix, hôte | Refus d'un joueur sans le mod ou avec une autre version |
+| `StartOfRound.StartGame` | prefix, hôte | Levier tiré : relecture de la config et envoi à tous les clients, avant tout message de l'atterrissage |
 | `SpawnRandomWeedEnemy` | prefix et finalizer, hôte | Pool moisissure : budget de la lune à la place du 4 codé en dur dans cette méthode. Pas de transpiler (SpawnCycleFixes et ButteryFixes transpilent `SpawnWeedEnemies`, DawnLib pose un hook IL sur `SpawnRandomWeedEnemy`) : le compteur `currentWeedEnemyPower` est décalé de 4 - budget le temps de l'appel. La liste de la lune remplace `RoundManager.WeedEnemies` à l'atterrissage, comme les autres pools |
 | `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside`, `SpawnWeedEnemies` ; `AssignRandomEnemyToVent` | prefix et finalizer, hôte | Plages horaires : poids mis à 0 hors plage le temps de la vague, sans changer l'ordre des listes. À l'intérieur, chaque tirage est jugé à l'heure d'ouverture de sa bouche |
 
@@ -72,17 +75,31 @@ Les registres de DawnLib (`LethalContent.Enemies`, `Dungeons`, `Moons`, `Weather
 
 Le mod écrit à côté de la config un relevé de ce qu'il a trouvé, pour savoir quoi régler. Ce relevé ne règle rien. Les poids DawnLib dépendent de la lune, de l'intérieur, de la météo et du prix de la route : le relevé évalue leur fonction de poids sur chaque combinaison, plutôt que de recopier ce qu'un seul atterrissage a donné.
 
+### Choix de l'intérieur
+
+Établi dans le code décompilé (LethalLevelLoader 1.7.13, DawnLib 0.9.27), pas encore observé chez un client.
+
+- **Vanilla** : `GenerateNewLevelClientRpc` appelle `GenerateNewFloor` sur chaque machine, qui tire dans `currentLevel.dungeonFlowTypes` avec `LevelRandom` (graine de la partie).
+- **LethalLevelLoader seul** : son transpiler sur `GenerateNewLevelClientRpc` remplace cet appel. L'hôte liste les candidats (`GetValidExtendedDungeonFlows`) et les envoie à toutes les machines, qui posent cette liste dans `dungeonFlowTypes`, appellent `GenerateNewFloor`, puis remettent la liste de la lune (`SetRandomExtendedDungeonFlowClientRpc`).
+- **LethalLevelLoader et DawnLib** : même chemin. DawnLib ne retire que le transpiler de LethalLevelLoader sur `GenerateNewFloor` (taille du donjon), pas celui sur `GenerateNewLevelClientRpc`. Mais son hook sur `GenerateNewFloor` (`UpdateDungeonWeightOnLevel`) réécrit sur chaque machine le poids de ses propres intérieurs dans la liste reçue : le postfix de `GetValidExtendedDungeonFlows` seul ne suffit pas.
+
+Le mod remplace donc la table dans `GenerateNewFloor` lui-même, sur chaque machine, dans tous les cas : la config est la même partout (celle de l'hôte), la table est triée par clé, et le tirage garde la graine du jeu. Le hook de DawnLib (MonoMod) s'exécute autour des patchs Harmony, donc avant notre prefix : déduit de MonoMod et cohérent avec le spike, où l'intérieur imposé dans ce prefix a bien été généré avec LethalLevelLoader et DawnLib. Le prefix passe en premier, pour qu'un mod qui impose un intérieur lors d'un événement le fasse à partir de notre table : les contrats de Contracted (Blackout Audit, Shadow Raid) réduisent la table de la lune aux intérieurs qu'ils acceptent, et reprennent leur propre liste si aucun ne convient. Le finalizer remet la table de la lune et signale dans le log un poids changé après nous ou un intérieur généré hors de la table. Le postfix de `GetValidExtendedDungeonFlows` reste utile pour que LethalLevelLoader envoie, journalise et simule la même table. La lune défi n'est pas touchée.
+
 ### Multijoueur
 
 - **Ce qui doit être identique** : l'intérieur (sinon chaque joueur génère un bâtiment différent), et l'ordre de la liste intérieure. Tout le reste (vagues, budgets, minimum et maximum) ne tourne que chez l'hôte.
-- **Présence et version** : le mod se déclare « requis chez tous » via LobbyCompatibility, la convention de l'écosystème. L'hôte envoie aux clients sa config, sa version et une empreinte ; un joueur sans le mod ou avec une autre empreinte ne peut pas atterrir.
-- **Transport** : un message réseau nommé de Netcode (`CustomMessagingManager`, livraison fragmentée), envoyé à la connexion et à chaque rechargement de la config chez l'hôte. CSync ne convient pas : une valeur y est limitée à 512 octets.
+- **Présence et version** : le mod se déclare « requis chez tous, même version » via LobbyCompatibility quand il est installé, la convention de l'écosystème, qui prévient avant de rejoindre. LobbyCompatibility ne vérifie rien côté hôte : le client ajoute donc la version du mod à sa demande de connexion (`spawncontrol:1.0.0`, comme MoreCompany y ajoute `maxslots`), et l'hôte refuse un joueur sans le mod ou avec une autre version, avec un message qui s'affiche dans le menu du joueur.
+- **Config** : un client n'applique que la config de l'hôte, jamais son propre fichier ; tant qu'il ne l'a pas reçue, il applique une config neutre (cas d'un hôte sans le mod). L'hôte envoie sa config (texte JSON brut), sa version, une empreinte SHA-256 et la liste des intérieurs de la config qu'il a installés quand un client a fini de rejoindre (y compris en orbite avec LobbyControl), puis à chaque levier tiré, après avoir relu son fichier. Le fichier n'est relu qu'à ce moment (et à l'ouverture du lobby), jamais pendant l'atterrissage.
+- **Pourquoi aucune attente avant d'atterrir** : Netcode garde une seule file ordonnée de messages sortants par client, quel que soit le mode de livraison, et les deux transports du jeu font passer tout message fiable par un seul canal ordonné (Steam : `SendType.Reliable` ; LAN : le pipeline fiable séquencé). La config envoyée au levier arrive donc chez le client avant les messages de l'atterrissage, dont `GenerateNewLevelClientRpc`.
+- **Empreinte** : elle vérifie que la copie reçue est intacte et permet de comparer les logs (l'hôte et chaque client écrivent la même). Un client qui reçoit une autre version ou une copie illisible quitte la partie avec la raison à l'écran, au lieu de générer un autre intérieur.
+- **Intérieurs installés** : chaque machine tire parmi les intérieurs de la config qu'elle a installés. Un client qui n'a pas exactement les mêmes que l'hôte quitte la partie avec la liste des différences, au lieu de générer un autre bâtiment. Avec LethalLevelLoader seul, un client privé d'un intérieur échouait déjà au chargement ; un client qui en avait un de plus ne se serait pas vu, puisque le mod remplace la liste reçue par sa propre table.
+- **Transport** : un message réseau nommé de Netcode (`CustomMessagingManager`, livraison fragmentée), dans un seul sens, de l'hôte vers les clients. CSync ne convient pas : une valeur y est limitée à 512 octets.
 - **Remboursement de puissance** : `SubtractFromPowerLevel` tourne sur toutes les machines. Toute logique du mod qui s'y accroche ne s'exécute que chez l'hôte.
 
 ### Fichiers
 
 - `payangar.spawncontrol.cfg` (le fichier BepInEx du plugin, nommé d'après son GUID, que LethalConfig liste de lui-même) : activé, logs détaillés, nom du fichier de config.
-- `spawn-control.json` : la config, produite par l'éditeur web.
+- `spawn-control.json` : la config, produite par l'éditeur web. Chez l'hôte, relue à chaque levier tiré si elle a changé.
 - `spawn-control.discovery.json` : le relevé.
 
 ## Modèle de config (esquisse)
@@ -146,10 +163,11 @@ Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modif
 
 ## Reste à vérifier
 
-- Le choix de l'intérieur et l'ordre des listes chez un client : partie à deux.
-- Le chemin réel du choix d'intérieur avec LethalLevelLoader et DawnLib ensemble.
+- Le choix de l'intérieur et l'ordre des listes chez un client : partie à deux, avec LethalLevelLoader et DawnLib, puis sans LethalLevelLoader. Le chemin est établi dans le code, pas observé chez un client.
+- L'ordre réel entre le hook DawnLib de `GenerateNewFloor` et notre prefix (le finalizer le signale s'il est inversé).
+- Le refus d'un joueur sans le mod ou d'une autre version, et le message affiché dans son menu.
 - Quelles lunes, vanilla ou moddées, définissent un monstre imposé.
-- Un joueur qui rejoint en cours de partie (LobbyControl, LateCompany).
+- Un joueur qui rejoint en orbite (LobbyControl) : il reçoit la config à la connexion et au levier ; à vérifier en jeu. LateCompany (rejoindre pendant une journée) n'est pas couvert.
 - Quels mods changent la durée d'une heure ou la vitesse du jour.
 
 ## Hors v1
