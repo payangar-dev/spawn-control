@@ -36,6 +36,16 @@ namespace SpawnControl.Core.Tests
             }, placements.Select(p => p.ToString()));
         }
 
+        [Fact]
+        public void An_enemy_spawning_from_mold_is_at_home_in_the_weeds_pool()
+        {
+            var config = TestConfigs.Valid("""
+                "enemies": { "a:dog": { "weeds": { "moons": { "*": 5 } } } }
+                """);
+            Assert.Single(ConfigChecks.CrossPoolPlacements(config, Home));
+            Assert.Empty(ConfigChecks.CrossPoolPlacements(config, Home, key => key == "a:dog"));
+        }
+
         [Theory]
         [InlineData("\"moons\": { \"*\": 0 }")]
         [InlineData("\"combos\": { \"a:titan|a:rainy\": 0 }")]

@@ -221,7 +221,7 @@ namespace SpawnControl.Landing
             var type = index.EnemyType(key);
             return type == null
                 ? "no installed enemy has this key"
-                : PlacementRules.RefusalReason(pool, ContentIndex.HomePool(type), type.requireNestObjectsToSpawn, crossPool);
+                : PlacementRules.RefusalReason(pool, ContentIndex.HomePool(type), type.requireNestObjectsToSpawn, crossPool, type.spawnFromWeeds);
         }
 
         /// <summary>
@@ -442,7 +442,8 @@ namespace SpawnControl.Landing
             Report("weather", refs.Weathers, index.Weathers.Contains);
 
             var crossPool = Dependencies.IsLoaded(Dependencies.StarlancerAIFix);
-            foreach (var placement in ConfigChecks.CrossPoolPlacements(config, k => index.EnemyType(k) is EnemyType t ? ContentIndex.HomePool(t) : (Pool?)null))
+            foreach (var placement in ConfigChecks.CrossPoolPlacements(config, k => index.EnemyType(k) is EnemyType t ? ContentIndex.HomePool(t) : (Pool?)null,
+                k => index.EnemyType(k) is EnemyType t && t.spawnFromWeeds))
             {
                 if (crossPool)
                 {

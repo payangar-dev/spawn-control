@@ -103,9 +103,12 @@ namespace SpawnControl.Content
         /// Key of the level's current weather, read like DawnLib does (TimeOfDay.effects indexed by the level's
         /// weather, which WeatherRegistry extends with its own weathers); null when the effect is unknown.
         /// </summary>
-        public static string WeatherKey(SelectableLevel level)
+        public static string WeatherKey(SelectableLevel level) => WeatherKey(level.currentWeather);
+
+        /// <summary>Key of a weather type, read from TimeOfDay.effects like <see cref="WeatherKey(SelectableLevel)"/>; null when the effect is unknown.</summary>
+        public static string WeatherKey(LevelWeatherType weather)
         {
-            var index = (int)level.currentWeather;
+            var index = (int)weather;
             if (index < 0)
             {
                 return NoWeather;

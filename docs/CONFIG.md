@@ -116,6 +116,6 @@ The weight of an enemy in a pool, on a moon, with the day's interior or weather:
 
 The game's own interior bonus (`increasedChanceInterior`) still applies on top when it draws.
 
-A weight above 0 for an enemy the game does not list in that pool adds it to the pool. Placing an enemy in a pool other than its own (an inside enemy outside, for example) requires StarlancerAIFix; without it the enemy is not added to that pool and the log says so. Enemies that need a nest (Old Birds) are only added to the `outside` pool. Neither rule touches an enemy the game already lists in the pool.
+A weight above 0 for an enemy the game does not list in that pool adds it to the pool. Placing an enemy in a pool other than its own (an inside enemy outside, for example) requires StarlancerAIFix; without it the enemy is not added to that pool and the log says so. An enemy that spawns from mold (the Bush Wolf in vanilla) belongs to the `weeds` pool as well as its own. Enemies that need a nest (Old Birds) are only added to the `outside` pool. Neither rule touches an enemy the game already lists in the pool.
 
 The game's lists are edited in place and never reordered: a removed enemy stays at weight 0, an added one goes at the end.

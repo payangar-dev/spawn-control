@@ -20,9 +20,9 @@ namespace SpawnControl.Content
             var result = new JObject();
             foreach (var weather in WeatherManager.Weathers)
             {
-                var key = weather.VanillaWeatherType == LevelWeatherType.None
-                    ? ContentIndex.NoWeather
-                    : ContentIndex.WeatherKey(weather.Effect != null ? weather.Effect.VanillaWeatherEffect : null);
+                // Through TimeOfDay.effects, as at landing: the effect WeatherRegistry keeps for a vanilla weather is
+                // not the one DawnLib registered (its key came out null for every vanilla weather).
+                var key = ContentIndex.WeatherKey(weather.VanillaWeatherType);
                 result[weather.Name] = new JObject
                 {
                     ["key"] = key,

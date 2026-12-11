@@ -1,0 +1,8 @@
+{
+  "name": "a-neutral",
+  "moon": "lethal_company:experimentation",
+  "time_speed": 10,
+  "days": 1,
+  "neutral": true,
+  "second_lobby_days": 1
+}

@@ -1,0 +1,759 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using Unity.Netcode;
+
+namespace SpawnControl.InGameHarness
+{
+    /// <summary>
+    /// Watches the game around SpawnControl's own patches and checks what it did against the scenario.
+    /// </summary>
+    /// <remarks>
+    /// Each SpawnControl patch is bracketed by a harness patch ordered right before it (HarmonyBefore) and one
+    /// right after it (HarmonyAfter), at the same priority, so the difference between the two is SpawnControl's
+    /// doing alone. Draws refused by SpawnControl are seen through __runOriginal in the prefix after its own.
+    /// </remarks>
+    [HarmonyPatch]
+    internal static class Checks
+    {
+        private const string SpawnControlId = "payangar.spawncontrol";
+
+        private static readonly string[] PoolNames = { "inside", "outside", "daytime", "weeds" };
+        private const int Inside = 0, Outside = 1, Daytime = 2, Weeds = 3;
+
+        public static Scenario Scenario;
+
+        private static Dictionary<string, ClockWindow> windows = new Dictionary<string, ClockWindow>(Keys.Comparer);
+
+        /// <summary>"lobby L day D", prefix of the day's assertions.</summary>
+        public static string Day = "before first day";
+
+        public static int Lobby;
+
+        public static bool DayEnded;
+
+        public static bool ShipReady;
+
+        public static bool Landed;
+
+        /// <summary>The game's values at today's first landing, before SpawnControl applied the config.</summary>
+        private static Snapshot dayBaseline;
+
+        private static Snapshot firstBaseline;
+
+        /// <summary>Enemy keys listed at the end of each lobby's last day so far.</summary>
+        private static readonly Dictionary<int, ISet<string>> LobbyEnemyKeys = new Dictionary<int, ISet<string>>();
+
+        private static readonly HashSet<int> CheckedLobbies = new HashSet<int>();
+
+        private static Snapshot refreshBefore;
+
+        private static LandingState landingState;
+
+        /// <summary>What SpawnControl changed at today's landing.</summary>
+        private static List<Change> dayChanges;
+
+        /// <summary>What SpawnControl changed at the first landing, by name, with the game's value then.</summary>
+        private static Dictionary<string, string> firstChanges;
+
+        private static IntWithRarity[] floorTable;
+
+        private static string floorTableText;
+
+        private static readonly Dictionary<string, int> Spawns = new Dictionary<string, int>(Keys.Comparer);
+
+        private sealed class Wave
+        {
+            public bool Open;
+            public int GameMinimum;
+            public int Minimum;
+            public int Successes;
+            public int Failures;
+            public int Refused;
+            public string Escape;
+            public int[] Weights;
+        }
+
+        private static readonly Wave[] Waves = PoolNames.Select(_ => new Wave()).ToArray();
+
+        private static int[] drawWeights;
+
+        private static float weedPowerBefore;
+
+        public static void Init(Scenario scenario)
+        {
+            Scenario = scenario;
+            windows = (scenario.Expect.Hours ?? new Dictionary<string, string[]>())
+                .ToDictionary(h => h.Key, h => ClockWindow.Parse(h.Value), Keys.Comparer);
+        }
+
+        public static void StartDay(int lobby, int day)
+        {
+            Lobby = lobby;
+            Day = $"lobby {lobby + 1} day {day + 1}";
+            DayEnded = false;
+            ShipReady = false;
+            Landed = false;
+            dayBaseline = null;
+            dayChanges = null;
+            Spawns.Clear();
+            foreach (var wave in Waves)
+            {
+                wave.Open = false;
+            }
+        }
+
+        // Landing: lists, budgets, forced enemy (RoundManager.RefreshEnemiesList, every machine).
+
+        [HarmonyPatch(typeof(RoundManager), "RefreshEnemiesList")]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.High)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeApply(RoundManager __instance) => Guard("before landing", () =>
+        {
+            refreshBefore = Snapshot.Take(__instance, true);
+            landingState = LandingState.Capture(__instance);
+            if (dayBaseline != null)
+            {
+                Report.Info($"{Day}: RefreshEnemiesList called again during the day.");
+                return;
+            }
+            dayBaseline = Snapshot.Take(__instance, false);
+            Report.Info($"{Day}: landing on {Keys.Moon(__instance.currentLevel)}, weather {__instance.currentLevel.currentWeather}, game lists before SpawnControl: {Lists(__instance)}");
+            if (firstBaseline == null)
+            {
+                firstBaseline = dayBaseline;
+            }
+            else
+            {
+                var drift = firstBaseline.Diff(dayBaseline);
+                if (drift.Count > 0)
+                {
+                    Report.Info($"{Day}: the game's values at landing differ from the first landing in {drift.Count} field(s) (other mods or the game): {Report.Join(drift)}");
+                }
+            }
+            // Compared with the end of the first lobby's last day, not with its landings: some mods take their own
+            // entries out during the day (Contracted removes its Whistleblower from the inside list).
+            if (Lobby > 0 && CheckedLobbies.Add(Lobby) && LobbyEnemyKeys.TryGetValue(0, out var first))
+            {
+                var keys = dayBaseline.EnemyKeys();
+                var lethalLib = first.Where(k => k.StartsWith("lethallib:", StringComparison.OrdinalIgnoreCase)).ToList();
+                var missing = first.Where(k => !keys.Contains(k)).ToList();
+                Report.Check(missing.Count == 0, $"{Day}: every enemy listed at the end of the first lobby is still listed, including {lethalLib.Count} LethalLib enemies ({Report.Join(lethalLib)})", "missing " + Report.Join(missing));
+            }
+        });
+
+        [HarmonyPatch(typeof(RoundManager), "RefreshEnemiesList")]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.High)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterApply(RoundManager __instance) => Guard("after landing", () =>
+        {
+            Landed = true;
+            var after = Snapshot.Take(__instance, true);
+            var changes = landingState.ChangesSinceCapture();
+            if (dayChanges == null)
+            {
+                dayChanges = changes;
+                CheckDrift(changes);
+            }
+            if (Scenario.Neutral)
+            {
+                var diff = refreshBefore.Diff(after);
+                Report.Check(diff.Count == 0 && changes.Count == 0, $"{Day}: neutral, SpawnControl left lists, budgets, wave interval, forced enemy and enemy values untouched at landing",
+                    Report.Join(diff.Concat(changes.Select(c => c.ToString()))));
+                return;
+            }
+            Report.Info($"{Day}: SpawnControl changed {changes.Count} value(s) at landing: {Report.Join(changes)}");
+            Report.Info($"{Day}: lists after SpawnControl: {Lists(__instance)}");
+            CheckLanding(__instance);
+        });
+
+        /// <summary>After the other mods' landing code (JLL writes power and maximum here) and SpawnControl's reassertion.</summary>
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.FinishGeneratingNewLevelClientRpc))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterFinishGenerating(RoundManager __instance) => Guard("enemy values", () =>
+        {
+            var expected = Scenario.Expect.EnemyValues;
+            if (expected == null || !Landed)
+            {
+                return;
+            }
+            var types = AllEntries(__instance).Select(e => e.enemyType).SelectMany(t => new[] { t, Keys.Canonical(t) }).Distinct().ToList();
+            foreach (var enemy in expected)
+            {
+                var matching = types.Where(t => Keys.Comparer.Equals(Keys.Enemy(t), enemy.Key)).ToList();
+                var wrong = matching
+                    .Where(t => (enemy.Value.Power != null && Math.Abs(t.PowerLevel - enemy.Value.Power.Value) > 0.001f)
+                        || (enemy.Value.Max != null && t.MaxCount != enemy.Value.Max.Value))
+                    .Select(t => $"#{t.GetInstanceID()} power {t.PowerLevel} max {t.MaxCount}").ToList();
+                Report.Check(matching.Count > 0 && wrong.Count == 0,
+                    $"{Day}: {enemy.Key} power {enemy.Value.Power?.ToString() ?? "-"} max {enemy.Value.Max?.ToString() ?? "-"} on its {matching.Count} EnemyType object(s) once landed",
+                    matching.Count == 0 ? "not listed in any pool" : Report.Join(wrong));
+            }
+        });
+
+        /// <summary>
+        /// Each landing, SpawnControl must change the same values, starting from the same game values: a value it
+        /// failed to restore, or computed from its own output, shows up as a different "before" or a missing change.
+        /// </summary>
+        private static void CheckDrift(List<Change> changes)
+        {
+            var now = changes.ToDictionary(c => c.What, c => c.Before);
+            if (firstChanges == null)
+            {
+                firstChanges = now;
+                return;
+            }
+            var drift = firstChanges.Keys.Union(now.Keys)
+                .Where(k => !firstChanges.TryGetValue(k, out var a) | !now.TryGetValue(k, out var b) || a != b)
+                .Select(k => $"{k}: {(firstChanges.TryGetValue(k, out var a) ? a : "not changed")} -> {(now.TryGetValue(k, out var b) ? b : "not changed")}")
+                .ToList();
+            Report.Check(drift.Count == 0, $"{Day}: no drift, SpawnControl changed the same {now.Count} value(s) from the same game values as at the first landing", Report.Join(drift));
+        }
+
+        private static void CheckLanding(RoundManager roundManager)
+        {
+            var expect = Scenario.Expect;
+            var level = roundManager.currentLevel;
+            var rush = Snapshot.Take(roundManager, true).Fields["rush"] != "-1";
+            if (expect.Power != null)
+            {
+                foreach (var power in expect.Power)
+                {
+                    switch (power.Key)
+                    {
+                        case "inside":
+                            Report.Check(level.maxEnemyPowerCount == power.Value, $"{Day}: inside power of the level {power.Value}", $"is {level.maxEnemyPowerCount}");
+                            if (rush)
+                            {
+                                Report.Info($"{Day}: enemy rush today, inside budget kept at {roundManager.currentMaxInsidePower}.");
+                            }
+                            else
+                            {
+                                Report.Check(Math.Abs(roundManager.currentMaxInsidePower - power.Value) < 0.001f, $"{Day}: inside budget of the day {power.Value}", $"is {roundManager.currentMaxInsidePower}");
+                            }
+                            break;
+                        case "outside":
+                            Report.Check(level.maxOutsideEnemyPowerCount == power.Value, $"{Day}: outside power of the level {power.Value}", $"is {level.maxOutsideEnemyPowerCount}");
+                            Report.Check(Math.Abs(roundManager.currentMaxOutsidePower - power.Value) < 0.001f, $"{Day}: outside budget of the day {power.Value}", $"is {roundManager.currentMaxOutsidePower}");
+                            break;
+                        case "daytime":
+                            Report.Check(level.maxDaytimeEnemyPowerCount == power.Value, $"{Day}: daytime power of the level {power.Value}", $"is {level.maxDaytimeEnemyPowerCount}");
+                            break;
+                    }
+                }
+            }
+            if (expect.WaveIntervalHours is int hours)
+            {
+                Report.Check(roundManager.hourTimeBetweenEnemySpawnBatches == hours, $"{Day}: {hours} hour(s) between waves", $"is {roundManager.hourTimeBetweenEnemySpawnBatches}");
+            }
+            foreach (var pool in expect.Weights ?? new Dictionary<string, Dictionary<string, int>>())
+            {
+                var list = List(roundManager, Array.IndexOf(PoolNames, pool.Key));
+                foreach (var enemy in pool.Value)
+                {
+                    var entries = list.Where(e => e?.enemyType != null && Keys.Comparer.Equals(Keys.Enemy(e.enemyType), enemy.Key)).ToList();
+                    var ok = entries.Count == 0 ? enemy.Value == 0 : entries.All(e => e.rarity == enemy.Value);
+                    Report.Check(ok, $"{Day}: {pool.Key} weight of {enemy.Key} is {enemy.Value}",
+                        entries.Count == 0 ? "not listed" : "entries " + Report.Join(entries.Select(e => e.rarity)));
+                }
+            }
+            foreach (var pool in expect.Exclusive ?? new List<string>())
+            {
+                var named = expect.Weights != null && expect.Weights.TryGetValue(pool, out var w) ? w : new Dictionary<string, int>();
+                var others = List(roundManager, Array.IndexOf(PoolNames, pool))
+                    .Where(e => e?.enemyType != null && !named.Keys.Contains(Keys.Enemy(e.enemyType), Keys.Comparer) && e.rarity != 0)
+                    .Select(e => $"{Keys.Enemy(e.enemyType)} {e.rarity}").ToList();
+                Report.Check(others.Count == 0, $"{Day}: exclusive {pool} pool, every other enemy at 0", Report.Join(others));
+            }
+            if (expect.ForcedEnemy != null)
+            {
+                var special = level.specialEnemyRarity;
+                var key = special?.overrideEnemy != null ? Keys.Enemy(special.overrideEnemy) : "";
+                var wanted = expect.ForcedEnemy.Enemy ?? "";
+                var ok = Keys.Comparer.Equals(key, wanted) && (wanted.Length == 0 || Math.Abs(special.percentageChance - expect.ForcedEnemy.Chance) < 0.0001f);
+                Report.Check(ok, $"{Day}: forced enemy {(wanted.Length == 0 ? "none" : $"{wanted} at {expect.ForcedEnemy.Chance}")}",
+                    $"is {(key.Length == 0 ? "none" : $"{key} at {special.percentageChance}")}");
+            }
+        }
+
+        // Interior: the table GenerateNewFloor draws from (every machine).
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.GenerateNewFloor))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeFloor(RoundManager __instance) => Guard("interior table", () =>
+        {
+            floorTable = __instance.currentLevel.dungeonFlowTypes;
+            floorTableText = Table(__instance, floorTable);
+            Report.Info($"{Day}: interior candidates before SpawnControl: {floorTableText}");
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.GenerateNewFloor))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterFloorTable(RoundManager __instance) => Guard("interior table", () =>
+        {
+            var table = __instance.currentLevel.dungeonFlowTypes;
+            var text = Table(__instance, table);
+            if (Scenario.Neutral)
+            {
+                Report.Check(ReferenceEquals(table, floorTable) && text == floorTableText, $"{Day}: neutral, interior candidates untouched", $"{floorTableText} -> {text}");
+                return;
+            }
+            var expected = Scenario.Expect.Interiors;
+            if (expected != null)
+            {
+                // Interiors at 0 are left out of the table: the game would never draw them.
+                var wanted = string.Join(", ", expected.Where(e => e.Value > 0).OrderBy(e => e.Key, Keys.Comparer).Select(e => $"{e.Key} {e.Value}"));
+                Report.Check(Keys.Comparer.Equals(text, wanted), $"{Day}: interior table is the config's, sorted by key ({wanted})", "is " + text);
+            }
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.GenerateNewFloor))]
+        [HarmonyFinalizer]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterFloor(RoundManager __instance) => Guard("interior drawn", () =>
+        {
+            var runtime = __instance.dungeonGenerator;
+            var drawn = Keys.Interior(runtime != null && runtime.Generator != null ? runtime.Generator.DungeonFlow : null);
+            Report.Info($"{Day}: interior generated: {drawn}.");
+            Report.Check(ReferenceEquals(__instance.currentLevel.dungeonFlowTypes, floorTable), $"{Day}: the level's interior table is put back after the draw");
+            var expected = Scenario.Expect.Interiors;
+            if (!Scenario.Neutral && expected != null)
+            {
+                Report.Check(expected.Any(e => Keys.Comparer.Equals(e.Key, drawn) && e.Value > 0),$"{Day}: generated interior {drawn} has a weight above 0 in the config's table");
+            }
+        });
+
+        // Inside waves: PlotOutEnemiesForNextHour, one AssignRandomEnemyToVent per draw.
+
+        /// <summary>Same priority as SpawnControl's prefix, which runs after SpawnCycleFixes' (it may raise the game's minimum).</summary>
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PlotOutEnemiesForNextHour))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeInsideWave(RoundManager __instance) => Guard("inside wave", () => OpenWave(__instance, Inside, __instance.minEnemiesToSpawn));
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PlotOutEnemiesForNextHour))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterInsideWavePrefix(RoundManager __instance) => Guard("inside wave", () =>
+        {
+            var wave = Waves[Inside];
+            wave.Minimum = __instance.minEnemiesToSpawn;
+            var freeVents = __instance.allEnemyVents.Count(v => !v.occupied);
+            if (__instance.currentEnemyPower >= __instance.currentMaxInsidePower)
+            {
+                wave.Escape = "inside budget already reached";
+            }
+            else if (freeVents < wave.Minimum)
+            {
+                wave.Escape = $"only {freeVents} free vent(s)";
+            }
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PlotOutEnemiesForNextHour))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterInsideWave() => Guard("inside wave", () => CloseWave(Inside));
+
+        [HarmonyPatch(typeof(RoundManager), "AssignRandomEnemyToVent")]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeInsideDraw(RoundManager __instance) => Guard("inside draw", () => drawWeights = Weights(__instance.currentLevel.Enemies));
+
+        [HarmonyPatch(typeof(RoundManager), "AssignRandomEnemyToVent")]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterInsideDrawPrefix(RoundManager __instance, float spawnTime, bool __runOriginal) => Guard("inside draw", () =>
+        {
+            if (!__runOriginal)
+            {
+                Waves[Inside].Refused++;
+                return;
+            }
+            CheckHidden(Inside, __instance.currentLevel.Enemies, drawWeights, spawnTime, "vent opening");
+        });
+
+        [HarmonyPatch(typeof(RoundManager), "AssignRandomEnemyToVent")]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterInsideDraw(bool __result) => CountDraw(Inside, __result);
+
+        // Outside waves.
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemiesOutside))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeOutsideWave(RoundManager __instance) => Guard("outside wave", () =>
+        {
+            OpenWave(__instance, Outside, __instance.minOutsideEnemiesToSpawn);
+            Waves[Outside].Weights = Weights(__instance.currentLevel.OutsideEnemies);
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemiesOutside))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterOutsideWavePrefix(RoundManager __instance) => Guard("outside wave", () =>
+        {
+            var wave = Waves[Outside];
+            wave.Minimum = __instance.minOutsideEnemiesToSpawn;
+            if (__instance.currentOutsideEnemyPower > __instance.currentMaxOutsidePower)
+            {
+                wave.Escape = "outside budget already exceeded";
+            }
+            CheckHidden(Outside, __instance.currentLevel.OutsideEnemies, wave.Weights, TimeOfDay.Instance.currentDayTime, "wave");
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnEnemiesOutside))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterOutsideWave() => Guard("outside wave", () => CloseWave(Outside));
+
+        [HarmonyPatch(typeof(RoundManager), "SpawnRandomOutsideEnemy")]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterOutsideDrawPrefix(bool __runOriginal) => CountRefusal(Outside, __runOriginal);
+
+        [HarmonyPatch(typeof(RoundManager), "SpawnRandomOutsideEnemy")]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterOutsideDraw(bool __result) => CountDraw(Outside, __result);
+
+        // Daytime waves: SpawnControl's postfix adds the draws the game's wave lacks for the minimum.
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnDaytimeEnemiesOutside))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeDaytimeWave(RoundManager __instance) => Guard("daytime wave", () =>
+        {
+            OpenWave(__instance, Daytime, 0);
+            Waves[Daytime].Weights = Weights(__instance.currentLevel.DaytimeEnemies);
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnDaytimeEnemiesOutside))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterDaytimeWavePrefix(RoundManager __instance) => Guard("daytime wave", () =>
+        {
+            var level = __instance.currentLevel;
+            if (level.DaytimeEnemies == null || level.DaytimeEnemies.Count == 0)
+            {
+                Waves[Daytime].Escape = "no daytime list";
+            }
+            CheckHidden(Daytime, level.DaytimeEnemies, Waves[Daytime].Weights, TimeOfDay.Instance.currentDayTime, "wave");
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnDaytimeEnemiesOutside))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterDaytimeWave(RoundManager __instance) => Guard("daytime wave", () =>
+        {
+            if (__instance.currentDaytimeEnemyPower > __instance.currentLevel.maxDaytimeEnemyPowerCount)
+            {
+                Waves[Daytime].Escape = Waves[Daytime].Escape ?? "daytime budget exceeded";
+            }
+            CloseWave(Daytime);
+        });
+
+        [HarmonyPatch(typeof(RoundManager), "SpawnRandomDaytimeEnemy")]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterDaytimeDrawPrefix(bool __runOriginal) => CountRefusal(Daytime, __runOriginal);
+
+        [HarmonyPatch(typeof(RoundManager), "SpawnRandomDaytimeEnemy")]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterDaytimeDraw(bool __result) => CountDraw(Daytime, __result);
+
+        // Weeds: the budget is applied by shifting the power counter for the draw.
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnWeedEnemies))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeWeedWave(RoundManager __instance) => Guard("weed wave", () => Waves[Weeds].Weights = Weights(__instance.WeedEnemies));
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnWeedEnemies))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.Low)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterWeedWavePrefix(RoundManager __instance) => Guard("weed wave", () =>
+            CheckHidden(Weeds, __instance.WeedEnemies, Waves[Weeds].Weights, TimeOfDay.Instance.currentDayTime, "wave"));
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnRandomWeedEnemy))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeWeedDraw(RoundManager __instance) => weedPowerBefore = __instance.currentWeedEnemyPower;
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnRandomWeedEnemy))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterWeedDrawPrefix(RoundManager __instance) => Guard("weed draw", () =>
+        {
+            if (!IsServer)
+            {
+                return;
+            }
+            var shift = __instance.currentWeedEnemyPower - weedPowerBefore;
+            var expected = Scenario.Neutral || Scenario.Expect.WeedsPower == null ? 0f : 4f - Scenario.Expect.WeedsPower.Value;
+            if (Math.Abs(shift - expected) < 0.001f)
+            {
+                Report.Tally($"weed draw: power counter shifted by {expected} for the draw (budget {4f - expected})");
+            }
+            else
+            {
+                Report.Fail($"{Day}: weed draw: power counter shifted by {shift}, expected {expected}");
+            }
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnRandomWeedEnemy))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterWeedDraw(RoundManager __instance, bool __result) => Guard("weed draw", () =>
+        {
+            if (IsServer)
+            {
+                Report.Info($"{Day}: weed draw {(__result ? "spawned" : "found nothing")}, weed power now {__instance.currentWeedEnemyPower}.");
+            }
+        });
+
+        // Spawns and the end of the day.
+
+        [HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start))]
+        [HarmonyPostfix]
+        private static void AfterEnemyStart(EnemyAI __instance) => Guard("spawn count", () =>
+        {
+            if (!IsServer || !Landed || __instance.enemyType == null)
+            {
+                return;
+            }
+            var key = Keys.Enemy(__instance.enemyType);
+            Spawns.TryGetValue(key, out var count);
+            Spawns[key] = count + 1;
+            var time = TimeOfDay.Instance;
+            var clock = time != null && time.totalTime > 0f ? ClockWindow.Text(ClockWindow.ClockMinute(time, time.currentDayTime)) : "?";
+            Report.Info($"{Day}: spawned {key} at {clock} ({(__instance.isOutside ? "outside" : "inside")}).");
+        });
+
+        /// <summary>EndOfGame is the coroutine of the end of the day; SpawnControl restores the game in its postfix.</summary>
+        [HarmonyPatch(typeof(StartOfRound), "EndOfGame")]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterEndOfGame() => Guard("end of day", () =>
+        {
+            DayEnded = true;
+            var roundManager = RoundManager.Instance;
+            if (dayBaseline == null || roundManager == null)
+            {
+                Report.Fail($"{Day}: the day ended without a landing seen by the harness");
+                return;
+            }
+            var changes = dayChanges ?? new List<Change>();
+            var notRestored = changes.Where(c => c.Now() != c.Before).ToList();
+            Report.Check(notRestored.Count == 0, $"{Day}: end of day, the {changes.Count} value(s) SpawnControl changed at landing are back to the game's", Report.Join(notRestored));
+            var endOfDay = Snapshot.Take(roundManager, false);
+            LobbyEnemyKeys[Lobby] = endOfDay.EnemyKeys();
+            var diff = dayBaseline.Diff(endOfDay);
+            if (diff.Count > 0)
+            {
+                Report.Info($"{Day}: end of day, {diff.Count} field(s) differ from the landing for other reasons (other mods or the game): {Report.Join(diff)}");
+            }
+            foreach (var max in Scenario.Expect.MaxSpawns ?? new Dictionary<string, int>())
+            {
+                Spawns.TryGetValue(max.Key, out var count);
+                Report.Check(count <= max.Value, $"{Day}: {max.Key} spawned {count} time(s), at most {max.Value}");
+            }
+            Report.Info($"{Day}: spawns: {Report.Join(Spawns.OrderBy(s => s.Key).Select(s => $"{s.Key} x{s.Value}"))}.");
+            Report.FlushTallies(Day);
+        });
+
+        [HarmonyPatch(typeof(StartOfRound), "SetShipReadyToLand")]
+        [HarmonyPostfix]
+        private static void AfterShipReady() => ShipReady = true;
+
+        // Helpers.
+
+        private static bool IsServer => NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer;
+
+        private static void OpenWave(RoundManager roundManager, int pool, int gameMinimum)
+        {
+            var wave = Waves[pool];
+            wave.Open = IsServer;
+            wave.GameMinimum = wave.Minimum = gameMinimum;
+            wave.Successes = wave.Failures = wave.Refused = 0;
+            wave.Escape = null;
+            wave.Weights = null;
+        }
+
+        private static void CountRefusal(int pool, bool runOriginal)
+        {
+            if (!runOriginal && Waves[pool].Open)
+            {
+                Waves[pool].Refused++;
+            }
+        }
+
+        private static void CountDraw(int pool, bool result)
+        {
+            var wave = Waves[pool];
+            if (!wave.Open)
+            {
+                return;
+            }
+            // A refused draw also ends here, with result false: it is counted once, as a refusal.
+            if (result)
+            {
+                wave.Successes++;
+            }
+            else
+            {
+                wave.Failures++;
+            }
+        }
+
+        private static void CloseWave(int pool)
+        {
+            var wave = Waves[pool];
+            if (!wave.Open)
+            {
+                return;
+            }
+            wave.Open = false;
+            var name = PoolNames[pool];
+            var clock = TimeOfDay.Instance != null ? ClockWindow.Text(ClockWindow.ClockMinute(TimeOfDay.Instance, TimeOfDay.Instance.currentDayTime)) : "?";
+            var summary = $"{name} wave at {clock}: {wave.Successes} draw(s), {wave.Failures - wave.Refused} empty, {wave.Refused} refused, minimum field {wave.GameMinimum} -> {wave.Minimum}";
+            Report.Info($"{Day}: {summary}{(wave.Escape != null ? $" ({wave.Escape})" : "")}.");
+            if (Scenario.Neutral)
+            {
+                Check(wave.Refused == 0, $"neutral, no {name} draw refused by SpawnControl", summary);
+                Check(wave.Minimum == wave.GameMinimum, $"neutral, {name} minimum left to the game", summary);
+                return;
+            }
+            if (Scenario.Expect.PerWave == null || !Scenario.Expect.PerWave.TryGetValue(name, out var limits))
+            {
+                Check(wave.Refused == 0, $"no {name} draw refused without per_wave", summary);
+                return;
+            }
+            Check(wave.Successes <= limits[1], $"{name} draws per wave at most {limits[1]}", summary);
+            var reachedMinimum = wave.Successes >= limits[0] || wave.Failures > wave.Refused || wave.Escape != null;
+            Check(reachedMinimum, $"{name} draws per wave at least {limits[0]} unless nothing could spawn", summary);
+            if (pool == Inside || pool == Outside)
+            {
+                Check(wave.Minimum == Math.Max(wave.GameMinimum, limits[0]), $"{name} minimum field raised to the larger of the game's and the config's for the wave", summary);
+            }
+        }
+
+        /// <summary>A repeated check: tallied when it passes, reported with its detail when it fails.</summary>
+        private static void Check(bool ok, string what, string detail)
+        {
+            if (ok)
+            {
+                Report.Tally(what);
+            }
+            else
+            {
+                Report.Fail($"{Day}: {what}: {detail}");
+            }
+        }
+
+        /// <summary>
+        /// Compares the pool's weights before and after SpawnControl's prefix: the only change allowed is an enemy with
+        /// a clock window set to 0 while out of its window.
+        /// </summary>
+        private static void CheckHidden(int pool, List<SpawnableEnemyWithRarity> list, int[] before, float dayTime, string moment)
+        {
+            if (!IsServer || list == null || before == null || TimeOfDay.Instance == null)
+            {
+                return;
+            }
+            var minute = ClockWindow.ClockMinute(TimeOfDay.Instance, dayTime);
+            for (var i = 0; i < list.Count && i < before.Length; i++)
+            {
+                var entry = list[i];
+                if (entry?.enemyType == null)
+                {
+                    continue;
+                }
+                var key = Keys.Enemy(entry.enemyType);
+                var window = default(ClockWindow);
+                var hasWindow = !Scenario.Neutral && windows.TryGetValue(key, out window);
+                var outOfHours = hasWindow && !window.Contains(minute);
+                var expected = outOfHours ? 0 : before[i];
+                var what = $"{PoolNames[pool]} {key} at {ClockWindow.Text(minute)} ({moment}): weight {before[i]} -> {entry.rarity}";
+                if (entry.rarity != expected)
+                {
+                    Report.Fail($"{Day}: {what}, expected {expected}{(hasWindow ? (outOfHours ? " (out of its hours)" : " (in its hours)") : "")}");
+                }
+                else if (hasWindow && before[i] > 0)
+                {
+                    Report.Tally($"{PoolNames[pool]} {key} {(outOfHours ? "hidden out of its hours" : "kept in its hours")}");
+                }
+            }
+        }
+
+        private static int[] Weights(List<SpawnableEnemyWithRarity> list) => list?.Select(e => e?.rarity ?? 0).ToArray();
+
+        private static List<SpawnableEnemyWithRarity> List(RoundManager roundManager, int pool)
+        {
+            var level = roundManager.currentLevel;
+            switch (pool)
+            {
+                case Inside: return level.Enemies;
+                case Outside: return level.OutsideEnemies;
+                case Daytime: return level.DaytimeEnemies;
+                case Weeds: return roundManager.WeedEnemies;
+                default: throw new ArgumentOutOfRangeException(nameof(pool));
+            }
+        }
+
+        private static IEnumerable<SpawnableEnemyWithRarity> AllEntries(RoundManager roundManager) =>
+            Enumerable.Range(0, PoolNames.Length).Select(p => List(roundManager, p)).Where(l => l != null).SelectMany(l => l).Where(e => e?.enemyType != null);
+
+        private static string Lists(RoundManager roundManager) =>
+            string.Join(" | ", Enumerable.Range(0, PoolNames.Length).Select(p =>
+                $"{PoolNames[p]}: {Report.Join((List(roundManager, p) ?? new List<SpawnableEnemyWithRarity>()).Select(e => $"{Keys.Enemy(e?.enemyType)} {e?.rarity}"))}"));
+
+        private static string Table(RoundManager roundManager, IntWithRarity[] table) =>
+            table == null ? "null" : Report.Join(table.Select(t => t == null ? "null" : $"{Keys.Interior(roundManager, t.id)} {t.rarity}"));
+
+        private static void Guard(string what, Action action)
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception e)
+            {
+                Report.Fail($"{Day}: harness error in {what}: {e}");
+            }
+        }
+    }
+}

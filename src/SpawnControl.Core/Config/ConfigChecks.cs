@@ -43,7 +43,8 @@ namespace SpawnControl.Core
         /// needs StarlancerAIFix. Enemies whose home pool is unknown (<paramref name="homePool"/> returns
         /// null) are skipped.
         /// </summary>
-        public static IReadOnlyList<CrossPoolPlacement> CrossPoolPlacements(SpawnConfig config, Func<string, Pool?> homePool)
+        /// <param name="spawnsFromWeeds">Whether the enemy spawns from mold (see <see cref="PlacementRules.IsHome"/>); null: none does.</param>
+        public static IReadOnlyList<CrossPoolPlacement> CrossPoolPlacements(SpawnConfig config, Func<string, Pool?> homePool, Func<string, bool>? spawnsFromWeeds = null)
         {
             var result = new List<CrossPoolPlacement>();
             foreach (var enemy in config.Enemies.OrderBy(e => e.Key, ContentKeys.Comparer))
@@ -55,7 +56,7 @@ namespace SpawnControl.Core
                 }
                 foreach (var rule in enemy.Value.Pools.OrderBy(p => p.Key))
                 {
-                    if (rule.Key != home.Value && Places(rule.Value))
+                    if (!PlacementRules.IsHome(rule.Key, home.Value, spawnsFromWeeds?.Invoke(enemy.Key) ?? false) && Places(rule.Value))
                     {
                         result.Add(new CrossPoolPlacement(enemy.Key, home.Value, rule.Key));
                     }

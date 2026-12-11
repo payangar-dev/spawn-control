@@ -21,6 +21,23 @@ namespace SpawnControl.Core.Tests
         public void Placement_rules(Pool pool, Pool home, bool needsNest, bool starlancer, string? reason)
         {
             var result = PlacementRules.RefusalReason(pool, home, needsNest, starlancer);
+            AssertReason(reason, result);
+        }
+
+        // The vanilla weed enemy (Bush Wolf) is an outside enemy that spawns from mold: at home in both pools.
+        [Theory]
+        [InlineData(Pool.Weeds, true, null)]
+        [InlineData(Pool.Outside, true, null)]
+        [InlineData(Pool.Weeds, false, "needs StarlancerAIFix")]
+        [InlineData(Pool.Inside, true, "needs StarlancerAIFix")]
+        public void An_enemy_spawning_from_mold_belongs_to_the_weeds_pool(Pool pool, bool spawnsFromWeeds, string? reason)
+        {
+            var result = PlacementRules.RefusalReason(pool, Pool.Outside, needsNest: false, crossPoolSupported: false, spawnsFromWeeds);
+            AssertReason(reason, result);
+        }
+
+        private static void AssertReason(string? reason, string? result)
+        {
             if (reason == null)
             {
                 Assert.Null(result);
