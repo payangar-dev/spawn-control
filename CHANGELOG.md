@@ -10,4 +10,4 @@ Initial release.
 - Per enemy: power, daily maximum, clock window, and placement in another pool with StarlancerAIFix.
 - Game lists edited in place, never reordered; every game value restored at the end of the day.
 - Discovery file (`spawn-control.discovery.json`) listing the keys and values of everything installed.
-- Multiplayer: the host refuses players without the mod or with another version and sends its config to everyone; a player missing one of the config's interiors leaves the lobby with the differences. LobbyCompatibility support.
+- Multiplayer: the host refuses players without the mod or with another version and sends its config to everyone; a player missing one of the config's interiors leaves the lobby with the differences.

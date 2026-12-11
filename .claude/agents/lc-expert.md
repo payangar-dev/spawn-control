@@ -26,7 +26,7 @@ Never state how the game behaves from memory. Cite `file:line`, and mark anythin
 
 - Harmony: prefer postfixes; a prefix returning `false` must be the only sensible option and documented. No transpiler on a method another installed mod already transpiles (SpawnCycleFixes transpiles most of the spawn loop). Set priorities deliberately and log the observed order of hooks at runtime when it matters, since MonoMod hooks are not ordered by Harmony priority.
 - Soft dependencies (`BepInDependency(..., SoftDependency)`): touch their types only inside a class that is loaded after a presence check, so a missing DLL never throws `TypeLoadException`.
-- Networking: no NetworkObject or prefab unless needed. For config sync, an NGO named message (`CustomMessagingManager`, `NetworkDelivery.ReliableFragmentedSequenced`) registered when the network manager starts, unregistered on shutdown. Declare "required by everyone" through BMX LobbyCompatibility when present.
+- Networking: no NetworkObject or prefab unless needed. For config sync, an NGO named message (`CustomMessagingManager`, `NetworkDelivery.ReliableFragmentedSequenced`) registered when the network manager starts, unregistered on shutdown. Enforce "everyone has the mod at the same version" in the mod itself (connection approval payload), without depending on a third-party lobby mod.
 - Identify content by object references or DawnLib `NamespacedKey`s, never by display name: duplicate `EnemyType` assets exist.
 - Logging: one concise line per decision at Info; details behind a debug switch. No per-frame logs.
 - No allocation or reflection in per-frame paths. Cache `AccessTools` field refs.

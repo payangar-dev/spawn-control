@@ -8,7 +8,6 @@ namespace SpawnControl
         public const string DawnLib = "com.github.teamxiaolan.dawnlib";
         public const string WeatherRegistry = "mrov.WeatherRegistry";
         public const string LethalLevelLoader = "imabatby.lethallevelloader";
-        public const string LobbyCompatibility = "BMX.LobbyCompatibility";
         public const string StarlancerAIFix = "AudioKnight.StarlancerAIFix";
         public const string SpawnCycleFixes = "butterystancakes.lethalcompany.spawncyclefixes";
 

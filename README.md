@@ -70,7 +70,7 @@ The full reference of `spawn-control.json` is in `CONFIG.md`, shipped in the mod
 
 ## Multiplayer
 
-**Every player needs the mod, at the host's version.** The host refuses anyone else, and the joining player's menu shows why. With LobbyCompatibility installed, the lobby list shows the mismatch before joining.
+**Every player needs the mod, at the host's version.** The host refuses anyone else, and the joining player's menu shows why.
 
 The host's config applies to the whole lobby: the host sends it when a player joins and each time the lever is pulled. Players never need to copy it, and a player's own file is only used when they host. Every player must have the same interiors installed as the host among those the config lists; a player who does not is sent back to the menu with the differences, rather than generating another building.
 
@@ -80,7 +80,6 @@ The host's config applies to the whole lobby: the host sends it when a player jo
 - **StarlancerAIFix** (optional): needed to place an enemy in a pool other than its own. It fixes the AI of an enemy out of its element and refunds its power to the pool it spawned in. Without it, such a placement is skipped and the log says so; an enemy the game already lists in a pool is not affected.
 - **LethalLevelLoader** (optional): when installed, it receives the config's interior table, so its logs and its terminal `simulate` command show the interiors the config allows. The interior is drawn from the config with or without it.
 - **WeatherRegistry** (optional): the discovery file then also lists WeatherRegistry's weathers by name, with the key to use. Weather rules work without it.
-- **LobbyCompatibility** (optional): shows a version mismatch in the lobby list before joining. The host checks the version either way.
 
 ## Compatibility
 

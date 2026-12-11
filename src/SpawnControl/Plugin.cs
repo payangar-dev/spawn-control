@@ -11,7 +11,6 @@ namespace SpawnControl
     [BepInDependency(Dependencies.DawnLib)]
     [BepInDependency(Dependencies.WeatherRegistry, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Dependencies.LethalLevelLoader, BepInDependency.DependencyFlags.SoftDependency)]
-    [BepInDependency(Dependencies.LobbyCompatibility, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Dependencies.StarlancerAIFix, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -61,17 +60,6 @@ namespace SpawnControl
                 catch (Exception e)
                 {
                     Log.Error("Patching LethalLevelLoader failed, its interior list is left as it computes it: " + e);
-                }
-            }
-            if (Dependencies.IsLoaded(Dependencies.LobbyCompatibility))
-            {
-                try
-                {
-                    LobbyCompatibilityCompat.Register();
-                }
-                catch (Exception e)
-                {
-                    Log.Error("Registering with LobbyCompatibility failed, the lobby list will not show a mismatch: " + e);
                 }
             }
             Log.Info($"{Name} {PluginVersion.Value} loaded. Config: {JsonConfigPath}. StarlancerAIFix: {(Dependencies.IsLoaded(Dependencies.StarlancerAIFix) ? "present" : "absent")}.");

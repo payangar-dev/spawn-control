@@ -25,7 +25,6 @@
     <!-- Soft dependencies: only touch their types from classes loaded after a presence check. -->
     <Reference Include="$(BepInExProfileDir)\plugins\mrov-WeatherRegistry\WeatherRegistry.dll" Private="false" />
     <Reference Include="$(BepInExProfileDir)\plugins\IAmBatby-LethalLevelLoader\LethalLevelLoader.dll" Private="false" />
-    <PackageReference Include="TeamBMX.LobbyCompatibility" Version="1.5.1" PrivateAssets="all" />
   </ItemGroup>
 
   <Target Name="CheckGamePaths" BeforeTargets="ResolveAssemblyReferences">
