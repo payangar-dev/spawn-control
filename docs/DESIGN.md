@@ -2,7 +2,7 @@
 
 Mod BepInEx pour Lethal Company v81. Il remplace les règles de spawn des monstres et le choix des intérieurs par une seule config, quel que soit le système qui a enregistré le contenu : vanilla, LethalLevelLoader, LethalLib, DawnLib, ou les configs propres à chaque mod.
 
-État au 9 décembre 2026 : conception relue à froid (point de vue d'un développeur du jeu et de l'écosystème), après un spike validé côté hôte (branche `spike`). Rien de la v1 n'est écrit.
+État au 11 décembre 2026 : **v1 implémentée** (branche `v1`), conforme à cette conception, couverte par les tests unitaires de `SpawnControl.Core` et par un harnais qui joue des parties sans personne au clavier, en hôte seul (`tests/InGameHarness/`, résultats dans `RESULTS.md`). Le paquet Thunderstore se construit en Release dans `artifacts/` ; rien n'est publié. Le multijoueur n'a pas été observé chez un client (voir « Reste à vérifier »).
 
 ## Décisions
 
@@ -13,7 +13,7 @@ Mod BepInEx pour Lethal Company v81. Il remplace les règles de spawn des monstr
 - Monstre imposé par une lune (`specialEnemyRarity` : un monstre qui sort avec un pourcentage fixe à chaque vague, par-dessus les poids) : réglé par la config, qui peut le changer ou le supprimer. La config par défaut le reprend tel que le jeu le définit, donc rien ne change tant qu'on n'y touche pas.
 - Budget de diversité (v80 : coût payé à la première apparition d'une espèce dans la journée, budget par lune) : gardé tel quel, il fait partie du mode vanilla. Un autre mode pourra le revoir.
 - Intérieurs : la config dit quels intérieurs apparaissent sur quelles lunes, avec quel poids.
-- Un monstre peut être placé dans un autre pool que le sien (intérieur, extérieur, jour), et il compte alors dans le budget du pool où il apparaît. Cela demande **StarlancerAIFix**, dépendance facultative : il corrige l'IA d'un monstre sorti de son milieu et rend la puissance au budget de l'endroit où il est apparu. Le mod ne refait pas ce travail. Sans StarlancerAIFix, un monstre que la config place hors de son pool n'y est pas ajouté, et le log le dit ; un monstre que le jeu liste déjà dans ce pool n'est pas touché. Le mod gère lui-même ce qui reste : un compteur journalier par monstre qui ne se remet pas à zéro quand un deuxième pool commence à spawner, et le refus des monstres à nid (Old Birds) hors du pool extérieur.
+- Un monstre peut être placé dans un autre pool que le sien (intérieur, extérieur, jour), et il compte alors dans le budget du pool où il apparaît. Cela demande **StarlancerAIFix**, dépendance facultative : il corrige l'IA d'un monstre sorti de son milieu et rend la puissance au budget de l'endroit où il est apparu. Le mod ne refait pas ce travail. Sans StarlancerAIFix, un monstre que la config place hors de son pool n'y est pas ajouté, et le log le dit ; un monstre que le jeu liste déjà dans ce pool n'est pas touché. Le mod gère lui-même ce qui reste : un compteur journalier par monstre qui ne se remet pas à zéro quand un deuxième pool commence à spawner, et le refus des monstres à nid (Old Birds) hors du pool extérieur. Un monstre qui naît de la moisissure (`spawnFromWeeds`, le Bush Wolf en vanilla, que le jeu marque pourtant `isOutsideEnemy`) appartient aussi au pool moisissure : l'y placer ne demande pas StarlancerAIFix.
 - Rythme : intervalle entre vagues (en heures de jeu entières), minimum et maximum de monstres par vague, par lune et par pool.
 - Plusieurs modes de spawn, interchangeables. La v1 ne livre que le mode **vanilla** : `MaxCount` compte les apparitions de la journée, vivantes ou mortes. Les autres modes viendront après.
 - La lune défi hebdomadaire (classement entre joueurs) n'est pas touchée.
@@ -99,7 +99,7 @@ Le mod remplace donc la table dans `GenerateNewFloor` lui-même, sur chaque mach
 ### Fichiers
 
 - `payangar.spawncontrol.cfg` (le fichier BepInEx du plugin, nommé d'après son GUID, que LethalConfig liste de lui-même) : activé, logs détaillés, nom du fichier de config.
-- `spawn-control.json` : la config, produite par l'éditeur web. Chez l'hôte, relue à chaque levier tiré si elle a changé.
+- `spawn-control.json` : la config, écrite à la main en v1 (référence : `docs/CONFIG.md`, livrée dans le paquet), plus tard par l'éditeur web. Chez l'hôte, relue à chaque levier tiré si elle a changé.
 - `spawn-control.discovery.json` : le relevé.
 
 ## Modèle de config (esquisse)
@@ -152,26 +152,41 @@ Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modif
 - **StarlancerAIFix** : désactive le remboursement vanilla (`removedPowerLevel`) et rembourse selon l'endroit d'apparition. Le mod s'appuie dessus et n'ajoute pas son propre remboursement, pour ne jamais rembourser deux fois.
 - **SpawnCycleFixes** : réécrit les heures de spawn, ajoute une vague à l'ouverture, fait sortir des groupes par des bouches supplémentaires, remplace la prévision des nids, et compare les compteurs de puissance autour de `SubtractFromPowerLevel`. D'où le maximum appliqué au moment du spawn et le minimum extérieur appliqué avant la prévision des nids. Le sens d'« une vague » diffère avec ou sans lui.
 - **DawnLib** : recalcule les poids de ses monstres à chaque `RefreshEnemiesList` (avant notre postfix) et pendant une ruée désactive ceux dont son poids vaut 0. Ses monstres échappent à la remise à zéro du compteur journalier.
-- **JLL** (dépendance de nombreuses lunes moddées) : impose puissance et maximum par lune à la génération, puis restaure. **BarberFixes** réécrit le maximum du Barber à chaque vague. **JKConfig**, Locker, Biodiversity et d'autres écrivent `PowerLevel` et `MaxCount` depuis leurs configs. Le mod écrit après eux à l'atterrissage et signale dans le log une valeur qu'il retrouve changée à la vague suivante.
+- **JLL** (dépendance de nombreuses lunes moddées) : impose puissance et maximum par lune à la génération, puis restaure. **BarberFixes** réécrit le maximum du Barber avant chaque vague (prefix de `AdvanceHourAndSpawnNewBatchOfEnemies`). **JKConfig**, Locker, Biodiversity et d'autres écrivent `PowerLevel` et `MaxCount` depuis leurs configs. Le mod réécrit ses valeurs après le passage des autres mods à l'atterrissage (postfix de `FinishGeneratingNewLevelClientRpc`, vérifié en jeu après JLL), puis, chez l'hôte, signale une fois par jour dans le log une valeur qu'un autre mod a changée depuis, sans la réécrire.
 - **Type05** place ses corps endormis dans son propre postfix de `RefreshEnemiesList` (priorité la plus basse), donc après nous : absent ou à 0 dans notre liste intérieure, il n'en pose aucun (observé dans le spike). Sinon, leur nombre vient de sa config selon le risque de la lune.
 - **Contracted**, **LethalCCTV**, **Phenomena** : tirent par index dans la liste intérieure en cours de partie ; la règle « modifier sans réordonner » les protège.
-- **JPOG Genesis**, réglé sur `OutsideEnemies = Dinosaurs`, réécrit l'extérieur et le jour de Genesis après nous. Pour que notre config s'applique sur Genesis, il faut `OutsideEnemies = Vanilla`.
+- **JPOG Genesis**, réglé sur `OutsideEnemies = Dinosaurs`, réécrit l'extérieur et le jour de Genesis après nous (prefix de `PredictAllOutsideEnemies`, chez l'hôte) ; réglé sur `Both`, il y ajoute ses dinosaures avec ses propres poids. Pour que notre config s'applique seule sur Genesis, il faut `OutsideEnemies = Vanilla`.
 - **Biodiversity** change le poids du Coil Crab selon l'orage, au même endroit que Genesis.
 - **LethalLevelLoader** : `Enable Content Configuration` devient inutile pour une lune couverte par notre config, et son bug du deuxième lobby aussi. Son score de difficulté des lunes lit les listes et budgets : il reflétera nos réglages.
 - **Éclipse**, appareil retiré, fin de quota : le jeu impose ses propres minimums par vague. Le mod garde le plus grand des deux, réappliqué à chaque vague.
 - Les hooks MonoMod (DawnLib) n'apparaissent pas dans les index Harmony : le mod journalise l'ordre réellement observé au lieu de s'en remettre aux priorités.
 
+## Vérifié en jeu
+
+Détail dans `tests/InGameHarness/RESULTS.md` (profil d'environ 170 mods, hôte seul, Experimentation, temps accéléré).
+
+- Neutralité : sans config, listes, budgets, intervalle, monstre imposé, valeurs des monstres, table des intérieurs, minimums et tirages sont identiques avec et sans les patchs, sur plusieurs jours et dans un deuxième lobby.
+- Choix de l'intérieur côté hôte avec LethalLevelLoader et DawnLib : la table de la config est en place dans `GenerateNewFloor`, l'intérieur généré en vient, la table de la lune est remise ensuite, et le hook DawnLib ne réécrit aucun poids après notre prefix (aucun avertissement du finalizer).
+- Poids lune × intérieur, combos, règle sur une météo moddée (WeatherRegistry), budgets, intervalle, pool exclusif, réglage du monstre imposé, puissance et maximum après JLL, minimum et maximum par vague, plages horaires, budget moisissure.
+- Restauration de tout ce que le mod change à la fin de chaque journée, sans dérive d'un jour à l'autre.
+- Lunes qui définissent un monstre imposé, sur ce profil (relevé) : seule Adamance (Cadaver Growths, chance 1).
+
 ## Reste à vérifier
 
-- Le choix de l'intérieur et l'ordre des listes chez un client : partie à deux, avec LethalLevelLoader et DawnLib, puis sans LethalLevelLoader. Le chemin est établi dans le code, pas observé chez un client.
-- L'ordre réel entre le hook DawnLib de `GenerateNewFloor` et notre prefix (le finalizer le signale s'il est inversé).
-- Le refus d'un joueur sans le mod ou d'une autre version, et le message affiché dans son menu.
-- Quelles lunes, vanilla ou moddées, définissent un monstre imposé.
-- Un joueur qui rejoint en orbite (LobbyControl) : il reçoit la config à la connexion et au levier ; à vérifier en jeu. LateCompany (rejoindre pendant une journée) n'est pas couvert.
+Rien de ce qui suit n'a pu être vérifié par les tests en jeu, qui tournent en hôte seul dans un seul processus.
+
+- Multijoueur, chez un client : réception de la config et empreinte identique, même intérieur et même ordre des listes, avec LethalLevelLoader et DawnLib, puis sans LethalLevelLoader. Le chemin est établi dans le code, pas observé.
+- L'ordre entre le hook DawnLib de `GenerateNewFloor` et notre prefix chez un client (le finalizer le signale s'il est inversé).
+- Le refus d'un joueur sans le mod ou d'une autre version, le message affiché dans son menu, et le départ d'un client dont les intérieurs diffèrent.
+- Un joueur qui rejoint en orbite (LobbyControl) : il reçoit la config à la connexion et au levier. LateCompany (rejoindre pendant une journée) n'est pas couvert.
 - Quels mods changent la durée d'une heure ou la vitesse du jour.
+- Situations non rencontrées dans les parties de test : ruée, éclipse, appareil retiré, fin de quota, lune défi, nids d'Old Birds, monstre placé hors de son pool (StarlancerAIFix), lunes moddées, plus d'un intérieur ou d'une météo moddée. Elles sont couvertes par la lecture du code et les tests unitaires seulement.
+- Le monstre imposé n'est vérifié que dans son réglage, pas statistiquement dans les tirages ; le budget moisissure seulement dans le décalage du compteur.
+- Le signalement d'une valeur changée par un autre mod en cours de journée (BarberFixes), ajouté après les parties de test.
 
 ## Hors v1
 
+- Éditeur web de la config : en v1, elle s'écrit à la main, avec le relevé et `docs/CONFIG.md`.
 - Autres modes de spawn, dont un maximum de monstres vivants en même temps.
 - Population initiale : N monstres déjà placés dans le niveau à l'atterrissage, hors des bouches, tirés avec les mêmes poids et budgets.
 - Météo sur les monstres intérieurs, interface en jeu, intervalle fractionnaire entre vagues.

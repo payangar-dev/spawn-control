@@ -30,6 +30,9 @@ namespace SpawnControl.Landing
         private static readonly List<(EnemyType type, string key, float? power, int? maxPerDay)> EnemyValues =
             new List<(EnemyType, string, float?, int?)>();
 
+        /// <summary>Values already reported today as changed by another mod after landing, by enemy key and field.</summary>
+        private static readonly HashSet<(string key, string field)> ReportedChanges = new HashSet<(string, string)>();
+
         private static SpawnConfig checkedConfig;
 
         /// <summary>Loads the config and writes the discovery file as soon as the content is known (in the lobby).</summary>
@@ -139,11 +142,35 @@ namespace SpawnControl.Landing
             }
         }
 
+        /// <summary>
+        /// Host, after each wave: logs once per day a power or daily maximum that another mod wrote after landing
+        /// (BarberFixes writes the Barber's maximum before every wave). The value is left as found.
+        /// </summary>
+        public static void ReportChangedValues()
+        {
+            foreach (var (type, key, power, maxPerDay) in EnemyValues)
+            {
+                if (type == null)
+                {
+                    continue;
+                }
+                if (power != null && type.PowerLevel != power.Value && ReportedChanges.Add((key, nameof(type.PowerLevel))))
+                {
+                    Log.Warning($"{key}: power was changed to {type.PowerLevel} by another mod during the day (config: {power.Value}).");
+                }
+                if (maxPerDay != null && type.MaxCount != maxPerDay.Value && ReportedChanges.Add((key, nameof(type.MaxCount))))
+                {
+                    Log.Warning($"{key}: daily maximum was changed to {type.MaxCount} by another mod during the day (config: {maxPerDay.Value}).");
+                }
+            }
+        }
+
         /// <summary>Puts back everything the mod changed today. Called at the end of the day and when leaving the lobby.</summary>
         public static void Restore()
         {
             SharedCounts.Clear();
             EnemyValues.Clear();
+            ReportedChanges.Clear();
             WaveRules.Clear();
             if (Undo.IsEmpty)
             {

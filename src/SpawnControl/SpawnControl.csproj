@@ -55,7 +55,7 @@
     </PropertyGroup>
     <Error Condition="!$(ManifestText.Contains('&quot;version_number&quot;: &quot;$(Version)&quot;'))" Text="thunderstore/manifest.json version_number must be $(Version)." />
     <RemoveDir Directories="$(PackageStageDir)" />
-    <Copy SourceFiles="$(ThunderstoreDir)manifest.json;$(ThunderstoreDir)icon.png;$(RepoRoot)README.md;$(RepoRoot)CHANGELOG.md" DestinationFolder="$(PackageStageDir)" />
+    <Copy SourceFiles="$(ThunderstoreDir)manifest.json;$(ThunderstoreDir)icon.png;$(RepoRoot)README.md;$(RepoRoot)CHANGELOG.md;$(RepoRoot)docs\CONFIG.md" DestinationFolder="$(PackageStageDir)" />
     <Copy SourceFiles="$(TargetPath);$(TargetDir)SpawnControl.Core.dll" DestinationFolder="$(PackageStageDir)BepInEx\plugins" />
     <ZipDirectory SourceDirectory="$(PackageStageDir)" DestinationFile="$(PackageZip)" Overwrite="true" />
     <Message Importance="high" Text="Thunderstore package: $(PackageZip)" />

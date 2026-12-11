@@ -3,6 +3,7 @@ using System.Linq;
 using BepInEx.Bootstrap;
 using HarmonyLib;
 using SpawnControl.Core;
+using SpawnControl.Landing;
 using SpawnControl.Spawning;
 
 namespace SpawnControl.Patches
@@ -423,6 +424,7 @@ namespace SpawnControl.Patches
             {
                 return;
             }
+            LandingApplier.ReportChangedValues();
             var pools = Pools.All.Where(p => WaveRules.Ran[(int)p]).Select(p => $"{p.JsonName()} {WaveRules.Counter(p).Summary()}").ToList();
             if (pools.Count > 0)
             {
