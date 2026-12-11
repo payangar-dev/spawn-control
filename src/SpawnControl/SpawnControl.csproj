@@ -1,0 +1,63 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>SpawnControl</AssemblyName>
+    <RootNamespace>SpawnControl</RootNamespace>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\'))</RepoRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\SpawnControl.Core\SpawnControl.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Paths come from Directory.Build.props. Nothing here is shipped: the game and the profile provide them. -->
+  <ItemGroup>
+    <Reference Include="$(GameManagedDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\DunGen.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\Unity.Collections.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\Unity.Netcode.Runtime.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\core\BepInEx.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.interfaces.dll" Private="false" />
+    <!-- Soft dependencies: only touch their types from classes loaded after a presence check. -->
+    <Reference Include="$(BepInExProfileDir)\plugins\mrov-WeatherRegistry\WeatherRegistry.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\plugins\IAmBatby-LethalLevelLoader\LethalLevelLoader.dll" Private="false" />
+    <PackageReference Include="TeamBMX.LobbyCompatibility" Version="1.5.1" PrivateAssets="all" />
+  </ItemGroup>
+
+  <Target Name="CheckGamePaths" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GameManagedDir)\Assembly-CSharp.dll')" Text="Game assemblies not found in '$(GameManagedDir)'. Set LethalCompanyDir or GameManagedDir (see Directory.Build.props)." />
+    <Error Condition="!Exists('$(BepInExProfileDir)\core\BepInEx.dll')" Text="BepInEx profile not found at '$(BepInExProfileDir)'. Set BepInExProfileDir (see Directory.Build.props)." />
+  </Target>
+
+  <!-- PluginVersion.Value mirrors $(Version), the single source of the mod version. -->
+  <Target Name="GeneratePluginVersion" BeforeTargets="CoreCompile">
+    <PropertyGroup>
+      <PluginVersionFile>$(IntermediateOutputPath)PluginVersion.g.cs</PluginVersionFile>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(PluginVersionFile)" Lines="namespace SpawnControl { internal static class PluginVersion { public const string Value = &quot;$(Version)&quot;%3B } }" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(PluginVersionFile)" />
+      <FileWrites Include="$(PluginVersionFile)" />
+    </ItemGroup>
+  </Target>
+
+  <!-- Release builds produce the Thunderstore package under artifacts/. -->
+  <Target Name="PackThunderstore" AfterTargets="Build" Condition="'$(Configuration)' == 'Release'">
+    <PropertyGroup>
+      <ThunderstoreDir>$(RepoRoot)thunderstore\</ThunderstoreDir>
+      <PackageStageDir>$(RepoRoot)artifacts\thunderstore\</PackageStageDir>
+      <PackageZip>$(RepoRoot)artifacts\payangar-SpawnControl-$(Version).zip</PackageZip>
+      <ManifestText>$([System.IO.File]::ReadAllText('$(ThunderstoreDir)manifest.json'))</ManifestText>
+    </PropertyGroup>
+    <Error Condition="!$(ManifestText.Contains('&quot;version_number&quot;: &quot;$(Version)&quot;'))" Text="thunderstore/manifest.json version_number must be $(Version)." />
+    <RemoveDir Directories="$(PackageStageDir)" />
+    <Copy SourceFiles="$(ThunderstoreDir)manifest.json;$(ThunderstoreDir)icon.png;$(RepoRoot)README.md;$(RepoRoot)CHANGELOG.md" DestinationFolder="$(PackageStageDir)" />
+    <Copy SourceFiles="$(TargetPath);$(TargetDir)SpawnControl.Core.dll" DestinationFolder="$(PackageStageDir)BepInEx\plugins" />
+    <ZipDirectory SourceDirectory="$(PackageStageDir)" DestinationFile="$(PackageZip)" Overwrite="true" />
+    <Message Importance="high" Text="Thunderstore package: $(PackageZip)" />
+  </Target>
+</Project>

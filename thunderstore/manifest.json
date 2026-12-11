@@ -1,0 +1,10 @@
+{
+  "name": "SpawnControl",
+  "version_number": "1.0.0",
+  "website_url": "https://github.com/payangar-dev/spawn-control",
+  "description": "One config for enemy spawns and interiors on every moon, vanilla or modded. Changes nothing until you configure it.",
+  "dependencies": [
+    "BepInEx-BepInExPack-5.4.2305",
+    "TeamXiaolan-DawnLib-0.9.27"
+  ]
+}

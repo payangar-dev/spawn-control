@@ -77,7 +77,7 @@ Le mod écrit à côté de la config un relevé de ce qu'il a trouvé, pour savo
 
 ### Fichiers
 
-- `spawn-control.cfg` (BepInEx, visible dans LethalConfig) : activé, logs détaillés, nom du fichier de config.
+- `payangar.spawncontrol.cfg` (le fichier BepInEx du plugin, nommé d'après son GUID, que LethalConfig liste de lui-même) : activé, logs détaillés, nom du fichier de config.
 - `spawn-control.json` : la config, produite par l'éditeur web.
 - `spawn-control.discovery.json` : le relevé.
 

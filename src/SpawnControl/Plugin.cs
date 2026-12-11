@@ -1,0 +1,53 @@
+using BepInEx;
+using HarmonyLib;
+using SpawnControl.Core;
+
+namespace SpawnControl
+{
+    [BepInPlugin(Guid, Name, PluginVersion.Value)]
+    [BepInDependency(Dependencies.DawnLib)]
+    [BepInDependency(Dependencies.WeatherRegistry, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(Dependencies.LethalLevelLoader, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(Dependencies.LobbyCompatibility, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(Dependencies.StarlancerAIFix, BepInDependency.DependencyFlags.SoftDependency)]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "payangar.spawncontrol";
+        public const string Name = "SpawnControl";
+
+        internal static Harmony Harmony { get; } = new Harmony(Guid);
+
+        /// <summary>Full path of the JSON config file.</summary>
+        internal static string JsonConfigPath { get; private set; }
+
+        private void Awake()
+        {
+            // Plugin.Config (BepInEx/config/payangar.spawncontrol.cfg) is the file LethalConfig lists automatically.
+            var enabled = Config.Bind("General", "Enabled", true,
+                "Apply the JSON config. When false, the mod patches nothing. Takes effect on the next game start.");
+            var debugLogging = Config.Bind("General", "DebugLogging", false,
+                "Log every spawn and interior decision.");
+            var fileName = Config.Bind("General", "ConfigFile", ConfigFileName.Default,
+                "Name of the JSON config file, in the BepInEx config folder. Takes effect on the next game start.");
+
+            Log.Init(Logger, debugLogging);
+
+            var path = ConfigFileName.Resolve(Paths.ConfigPath, fileName.Value);
+            if (path == null)
+            {
+                Log.Warning($"ConfigFile \"{fileName.Value}\" is not a plain .json file name, using {ConfigFileName.Default}.");
+                path = ConfigFileName.Resolve(Paths.ConfigPath, ConfigFileName.Default)!;
+            }
+            JsonConfigPath = path;
+
+            if (!enabled.Value)
+            {
+                Log.Info($"{Name} {PluginVersion.Value} disabled in {Config.ConfigFilePath}: the game is left untouched.");
+                return;
+            }
+
+            Harmony.PatchAll(typeof(Plugin).Assembly);
+            Log.Info($"{Name} {PluginVersion.Value} loaded. Config: {JsonConfigPath}. StarlancerAIFix: {(Dependencies.IsLoaded(Dependencies.StarlancerAIFix) ? "present" : "absent")}.");
+        }
+    }
+}
