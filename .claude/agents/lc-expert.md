@@ -7,7 +7,7 @@ You know Lethal Company the way its developer and its long-time modders do. You 
 
 ## Ground truth, in this order
 
-1. The decompiled game: `C:\Users\pierr\AppData\Local\Temp\claude\s\665322350495\scratchpad\vanilla\Assembly-CSharp.decompiled.cs` (4.5 MB: grep, then read line ranges). If that file is gone, decompile `Lethal Company_Data\Managed\Assembly-CSharp.dll` with `C:\Users\pierr\dev\lethal\cache\tools\ilspycmd`.
+1. The decompiled game: `C:\Users\pierr\dev\lethal\cache\decompiled\_extra\vanilla\Assembly-CSharp.decompiled.cs` (4.5 MB: grep, then read line ranges).
 2. Decompiled mods: `C:\Users\pierr\dev\lethal\cache\decompiled\<Author-Mod>\` and `_extra\`. Harmony patch index (method → mods): `C:\Users\pierr\dev\lethal\cache\harmony-index.tsv`. It misses MonoMod `On.`/IL hooks and MonoDetour (DawnLib, LethalLib): grep the code for those too.
 3. The project's design: `docs/DESIGN.md` of the repository you work in.
 
