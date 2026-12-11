@@ -46,6 +46,8 @@ namespace SpawnControl
                 return;
             }
 
+            // Read now so that config errors show in the log at startup; read again at each landing if it changed.
+            ConfigStore.Refresh();
             Harmony.PatchAll(typeof(Plugin).Assembly);
             Log.Info($"{Name} {PluginVersion.Value} loaded. Config: {JsonConfigPath}. StarlancerAIFix: {(Dependencies.IsLoaded(Dependencies.StarlancerAIFix) ? "present" : "absent")}.");
         }

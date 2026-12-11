@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -19,18 +20,43 @@ namespace SpawnControl.Core
         public override string ToString() => $"{Enemy ?? "?"}:{Weight}";
     }
 
+    /// <summary>An enemy the config gives a weight in a pool where it cannot go.</summary>
+    public readonly struct RefusedPlacement
+    {
+        public RefusedPlacement(string enemy, int weight, string reason)
+        {
+            Enemy = enemy;
+            Weight = weight;
+            Reason = reason;
+        }
+
+        public string Enemy { get; }
+
+        public int Weight { get; }
+
+        public string Reason { get; }
+    }
+
     /// <summary>New weights for a pool's list: one per existing entry, in the same order, then the entries to append.</summary>
     public sealed class PoolPlan
     {
-        internal PoolPlan(IReadOnlyList<int> weights, IReadOnlyList<PoolEntry> appended)
+        internal PoolPlan(IReadOnlyList<int> weights, IReadOnlyList<PoolEntry> appended, IReadOnlyList<RefusedPlacement> refused)
         {
             Weights = weights;
             Appended = appended;
+            Refused = refused;
         }
 
         public IReadOnlyList<int> Weights { get; }
 
         public IReadOnlyList<PoolEntry> Appended { get; }
+
+        /// <summary>Enemies the config would have appended but the placement check refused.</summary>
+        public IReadOnlyList<RefusedPlacement> Refused { get; }
+
+        /// <summary>The list as it will be: the existing entries with their new weights, then the appended ones.</summary>
+        public IReadOnlyList<PoolEntry> Result(IReadOnlyList<PoolEntry> gameEntries) =>
+            gameEntries.Select((e, i) => new PoolEntry(e.Enemy, Weights[i])).Concat(Appended).ToList();
     }
 
     /// <summary>
@@ -40,7 +66,12 @@ namespace SpawnControl.Core
     /// </summary>
     public static class PoolPlanner
     {
-        public static PoolPlan Plan(SpawnConfig config, Pool pool, string moon, string? context, IReadOnlyList<PoolEntry> gameEntries)
+        /// <param name="refusal">
+        /// Why an enemy the config adds cannot go in this pool, or null when it can (see <see cref="PlacementRules"/>).
+        /// Only enemies the game does not list in the pool are checked: an entry the game put there stays the game's.
+        /// </param>
+        public static PoolPlan Plan(SpawnConfig config, Pool pool, string moon, string? context, IReadOnlyList<PoolEntry> gameEntries,
+            Func<string, string?>? refusal = null)
         {
             var exclusive = config.Moon(moon)?.Pool(pool)?.Exclusive ?? false;
 
@@ -80,6 +111,7 @@ namespace SpawnControl.Core
             }
 
             var appended = new List<PoolEntry>();
+            var refused = new List<RefusedPlacement>();
             foreach (var enemy in config.Enemies.OrderBy(e => e.Key, ContentKeys.Comparer))
             {
                 var rule = enemy.Value.Pool(pool);
@@ -88,12 +120,21 @@ namespace SpawnControl.Core
                     continue;
                 }
                 var weight = WeightResolver.Resolve(rule, moon, context, 0, exclusive);
-                if (weight > 0)
+                if (weight <= 0)
+                {
+                    continue;
+                }
+                var reason = refusal?.Invoke(enemy.Key);
+                if (reason == null)
                 {
                     appended.Add(new PoolEntry(enemy.Key, weight));
                 }
+                else
+                {
+                    refused.Add(new RefusedPlacement(enemy.Key, weight, reason));
+                }
             }
-            return new PoolPlan(weights, appended);
+            return new PoolPlan(weights, appended, refused);
         }
     }
 }

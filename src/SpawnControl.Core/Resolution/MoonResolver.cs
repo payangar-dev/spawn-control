@@ -18,5 +18,11 @@ namespace SpawnControl.Core
 
         /// <summary>The moon's forced enemy: null keeps the game's, <see cref="ForcedEnemySetting.None"/> removes it.</summary>
         public static ForcedEnemySetting? ForcedEnemy(SpawnConfig config, string moon) => config.Moon(moon)?.ForcedEnemy;
+
+        /// <summary>The pool's power budget on the moon, or null to keep the game's.</summary>
+        public static int? Power(SpawnConfig config, string moon, Pool pool) => config.Moon(moon)?.Pool(pool)?.Power;
+
+        /// <summary>Whole game hours between two spawn waves on the moon, or null to keep the game's.</summary>
+        public static int? WaveIntervalHours(SpawnConfig config, string moon) => config.Moon(moon)?.WaveIntervalHours;
     }
 }

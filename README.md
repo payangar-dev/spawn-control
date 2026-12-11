@@ -17,4 +17,5 @@ Every player needs the mod. The host's config applies to everyone in the lobby.
 ## Files
 
 - `BepInEx/config/payangar.spawncontrol.cfg`: enable switch, debug logging, name of the JSON config file.
-- `BepInEx/config/spawn-control.json`: the spawn and interior config.
+- `BepInEx/config/spawn-control.json`: the spawn and interior config. Without it, nothing changes.
+- `BepInEx/config/spawn-control.discovery.json`: written by the mod, lists the installed enemies, interiors, moons and weathers with their keys and the values the game uses. It sets nothing.

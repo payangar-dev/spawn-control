@@ -8,7 +8,7 @@ A config with an error is refused as a whole and the game runs as if the mod had
 
 ## Keys
 
-Moons, interiors, enemies and weathers are named by their DawnLib key, `namespace:name` (`lethal_company:titan`, `lethal_company:flowerman`, `genericinteriorsbunker:bunkerflow`). The discovery file the mod writes next to the config lists the keys of everything installed. Keys ignore case. A key the game cannot find is reported in the log.
+Moons, interiors, enemies and weathers are named by their DawnLib key, `namespace:name` (`lethal_company:titan`, `lethal_company:flowerman`, `genericinteriorsbunker:bunkerflow`). The discovery file the mod writes next to the config, `spawn-control.discovery.json`, lists the keys of everything installed with the values the game uses. Clear weather is `lethal_company:none`. Keys ignore case. A key the game cannot find is reported in the log.
 
 ## Root
 
@@ -116,6 +116,6 @@ The weight of an enemy in a pool, on a moon, with the day's interior or weather:
 
 The game's own interior bonus (`increasedChanceInterior`) still applies on top when it draws.
 
-A weight above 0 for an enemy the game does not list in that pool adds it to the pool. Placing an enemy in a pool other than its own (an inside enemy outside, for example) requires StarlancerAIFix; without it the config is refused. Enemies that need a nest (Old Birds) can only spawn in the `outside` pool.
+A weight above 0 for an enemy the game does not list in that pool adds it to the pool. Placing an enemy in a pool other than its own (an inside enemy outside, for example) requires StarlancerAIFix; without it the enemy is not added to that pool and the log says so. Enemies that need a nest (Old Birds) are only added to the `outside` pool. Neither rule touches an enemy the game already lists in the pool.
 
 The game's lists are edited in place and never reordered: a removed enemy stays at weight 0, an added one goes at the end.
