@@ -55,6 +55,22 @@ namespace SpawnControl.InGameHarness
         public ISet<string> EnemyKeys() =>
             new HashSet<string>(fields.Where(f => f.Key.Contains("[")).Select(f => f.Value.Split(' ')[0]), Keys.Comparer);
 
+        /// <summary>The total weight of an enemy's entries in a pool's list, or null when the list does not have it.</summary>
+        public int? PoolWeight(string pool, string enemy)
+        {
+            int? total = null;
+            foreach (var field in fields.Where(f => f.Key.StartsWith(pool + "[", StringComparison.Ordinal)))
+            {
+                // "key weight"; a key without DawnLib info is "?" + the enemy's name, which may hold spaces.
+                var space = field.Value.LastIndexOf(' ');
+                if (space > 0 && Keys.Comparer.Equals(field.Value.Substring(0, space), enemy) && int.TryParse(field.Value.Substring(space + 1), out var weight))
+                {
+                    total = (total ?? 0) + weight;
+                }
+            }
+            return total;
+        }
+
         /// <summary>"field: a -> b" for every field that differs, ignoring the fields <paramref name="ignore"/> selects.</summary>
         public List<string> Diff(Snapshot other, Func<string, bool> ignore = null)
         {

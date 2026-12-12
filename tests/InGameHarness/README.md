@@ -23,7 +23,9 @@ Les vérifications encadrent chaque patch de SpawnControl par un patch juste ava
 | Maximum de monstres dans la journée | `EnemyAI.Start` |
 | Maximum par jour d'un pool : aucun tirage autorisé une fois le pool à son maximum, compté en individus (bouches occupées à l'intérieur, `SpawnedEnemies` dehors) | méthodes de tirage |
 | Fin de journée : tout ce que SpawnControl a changé revient à la valeur du jeu | postfix de `EndOfGame` |
-| Pas de dérive : les valeurs du jeu à chaque atterrissage sont celles du premier ; second lobby : tous les monstres du premier lobby (LethalLib compris) sont encore listés | atterrissages suivants |
+| Pas de dérive : à chaque atterrissage, SpawnControl change les mêmes valeurs en partant des mêmes valeurs du jeu qu'au premier ; seule exception admise, un monstre que le jeu ne liste plus dans un pool (la config l'ajoute alors en fin de liste au lieu de changer son entrée) | atterrissages suivants |
+| Second lobby : tout monstre listé à la fin du premier lobby (LethalLib compris) que le jeu liste encore l'est toujours une fois la config appliquée. Un monstre que le jeu a perdu (sur une lune dont LethalLevelLoader gère le contenu, les monstres LethalLib au deuxième lobby) est seulement signalé : la config remet ceux qu'elle pondère, ce que vérifient les poids attendus | premier atterrissage du lobby |
+| Poids d'un monstre : somme de ses entrées dans la liste (SpawnControl met le poids sur la première, 0 sur les suivantes) | après le postfix de `RefreshEnemiesList` |
 | Aucune erreur ni exception de SpawnControl | journal BepInEx |
 
 Le multijoueur (client) n'est pas couvert : un seul processus, un seul joueur.
@@ -35,5 +37,13 @@ tests/InGameHarness/run-scenario.sh tests/InGameHarness/scenarios/b-rules ["nom 
 ```
 
 Le script compile le mod et le harnais, vérifie que le jeu est fermé, **ajoute seulement** des fichiers au profil (dossiers `payangar-SpawnControl` et `payangar-SpawnControlHarness`, `payangar.spawncontrol.cfg` avec les logs détaillés, `spawn-control.json` du scénario) et refuse de tourner si l'un existe déjà. Il lance le jeu par Steam avec Doorstop pointé sur le profil, tue le jeu si le journal n'avance plus pendant 10 minutes, copie le journal dans `runs/`, puis retire tout ce qu'il a ajouté, ainsi que le relevé écrit par le mod et les fichiers de la sauvegarde `SpawnControlHarness`. Chaque chemin ajouté ou retiré est noté dans `runs/paths.txt`.
+
+### Sur un profil où SpawnControl est déjà installé
+
+```sh
+tests/InGameHarness/run-guarded.sh <dossier de copie> tests/InGameHarness/scenarios/b-rules [autre scénario...]
+```
+
+`run-scenario.sh` refuse un profil qui a déjà SpawnControl, et ne remet pas les fichiers que le jeu et les mods réécrivent à chaque lancement (`BepInEx/config`, `BepInEx/cache`, `LogOutput.log`, sauvegardes, progression Y4NGZUpgrades et journaux Unity dans LocalLow). `run-guarded.sh` l'encadre : jeu fermé, copie complète du profil et de `LocalLow/ZeekerssRBLX/Lethal Company` avec un manifeste (taille, date, MD5 de chaque fichier, date de chaque dossier, `profile-snapshot.py take`), retrait des fichiers SpawnControl du profil (ils sont dans la copie), puis chaque scénario. À la sortie, même après un échec : tout fichier changé est remis depuis la copie, tout fichier ajouté est supprimé, et les deux dossiers sont comparés au manifeste (`profile-snapshot.py restore`, puis `verify`, qui liste chaque différence). La copie fait la taille du profil (environ 2 Go) ; le dossier ne doit pas exister. Variable `PROFILE_NAME` pour un autre profil que `v81 - immersion`.
 
 Un scénario est un dossier : `scenario.json` (voir `Scenario.cs`) et, s'il y a lieu, la config `spawn-control.json` à tester. Les clés attendues dépendent des mods du profil : le relevé `spawn-control.discovery.json` les liste.

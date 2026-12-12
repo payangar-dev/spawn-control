@@ -139,7 +139,9 @@ namespace SpawnControl.InGameHarness
             Report.Info($"{Checks.Day}: pulling the lever.");
             lever.LeverAnimation();
             lever.PullLever();
-            yield return WaitFor(() => !round.inShipPhase, 30f, "the landing to start");
+            // The ship phase ends once every machine has generated the interior (StartOfRound.openingDoorsSequence):
+            // a large modded interior (Drains) takes well over 30 s on a big profile.
+            yield return WaitFor(() => !round.inShipPhase, 180f, "the landing to start");
             yield return WaitFor(() => round.shipHasLanded, 300f, "the ship to land");
             if (aborted)
             {

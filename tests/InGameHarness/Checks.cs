@@ -144,15 +144,6 @@ namespace SpawnControl.InGameHarness
                     Report.Info($"{Day}: the game's values at landing differ from the first landing in {drift.Count} field(s) (other mods or the game): {Report.Join(drift)}");
                 }
             }
-            // Compared with the end of the first lobby's last day, not with its landings: some mods take their own
-            // entries out during the day (Contracted removes its Whistleblower from the inside list).
-            if (Lobby > 0 && CheckedLobbies.Add(Lobby) && LobbyEnemyKeys.TryGetValue(0, out var first))
-            {
-                var keys = dayBaseline.EnemyKeys();
-                var lethalLib = first.Where(k => k.StartsWith("lethallib:", StringComparison.OrdinalIgnoreCase)).ToList();
-                var missing = first.Where(k => !keys.Contains(k)).ToList();
-                Report.Check(missing.Count == 0, $"{Day}: every enemy listed at the end of the first lobby is still listed, including {lethalLib.Count} LethalLib enemies ({Report.Join(lethalLib)})", "missing " + Report.Join(missing));
-            }
         });
 
         [HarmonyPatch(typeof(RoundManager), "RefreshEnemiesList")]
@@ -168,6 +159,7 @@ namespace SpawnControl.InGameHarness
             {
                 dayChanges = changes;
                 CheckDrift(changes);
+                CheckSecondLobbyList(after);
             }
             if (Scenario.Neutral)
             {
@@ -219,11 +211,71 @@ namespace SpawnControl.InGameHarness
                 firstChanges = now;
                 return;
             }
-            var drift = firstChanges.Keys.Union(now.Keys)
+            var differ = firstChanges.Keys.Union(now.Keys)
                 .Where(k => !firstChanges.TryGetValue(k, out var a) | !now.TryGetValue(k, out var b) || a != b)
-                .Select(k => $"{k}: {(firstChanges.TryGetValue(k, out var a) ? a : "not changed")} -> {(now.TryGetValue(k, out var b) ? b : "not changed")}")
                 .ToList();
-            Report.Check(drift.Count == 0, $"{Day}: no drift, SpawnControl changed the same {now.Count} value(s) from the same game values as at the first landing", Report.Join(drift));
+            string Describe(string k) => $"{k}: {(firstChanges.TryGetValue(k, out var a) ? a : "not changed")} -> {(now.TryGetValue(k, out var b) ? b : "not changed")}";
+            // An enemy the game listed at the first landing and no longer lists (a second lobby on a moon whose lists
+            // LethalLevelLoader rebuilds without the LethalLib enemies, Contracted's Whistleblower) is SpawnControl's
+            // input, not drift: the config appends it instead of changing its entry. Only a lost entry is excused,
+            // since SpawnControl never removes a game entry; a weight or a value it failed to restore is not.
+            var byGame = differ.Where(LostByGame).ToList();
+            if (byGame.Count > 0)
+            {
+                Report.Info($"{Day}: {byGame.Count} change(s) differ from the first landing because the game no longer lists the enemy in that pool: {Report.Join(byGame.Select(Describe))}");
+            }
+            var drift = differ.Except(byGame).Select(Describe).ToList();
+            Report.Check(drift.Count == 0, $"{Day}: no drift, SpawnControl changed the same values from the same game values as at the first landing ({now.Count} now, {byGame.Count} for enemies the game no longer lists)", Report.Join(drift));
+        }
+
+        /// <summary>
+        /// Whether a change name (see <see cref="LandingState"/>) is a list entry of an enemy the game listed in that
+        /// pool at the first landing and no longer lists today.
+        /// </summary>
+        private static bool LostByGame(string what)
+        {
+            var space = what.IndexOf(' ');
+            var pool = space > 0 ? what.Substring(0, space) : null;
+            if (pool == null || !PoolNames.Contains(pool))
+            {
+                return false;
+            }
+            var rest = what.Substring(space + 1);
+            const string appended = "appended ";
+            var enemy = rest.StartsWith(appended, StringComparison.Ordinal) ? rest.Substring(appended.Length)
+                : rest.EndsWith("]", StringComparison.Ordinal) && rest.LastIndexOf('[') > 0 ? rest.Substring(0, rest.LastIndexOf('['))
+                : null;
+            return enemy != null && firstBaseline.PoolWeight(pool, enemy) != null && dayBaseline.PoolWeight(pool, enemy) == null;
+        }
+
+        /// <summary>
+        /// First landing of a later lobby: every enemy listed at the end of the first lobby's last day, and still listed
+        /// by the game today, is listed once SpawnControl applied the config. Compared with the end of that day, not with
+        /// its landings, because some mods take their own entries out during the day (Contracted removes its
+        /// Whistleblower from the inside list). An enemy the game itself lost (LethalLevelLoader's content configuration
+        /// drops LethalLib enemies in a second lobby) is only reported: the config appends it again when it weights it,
+        /// which the weight checks verify.
+        /// </summary>
+        private static void CheckSecondLobbyList(Snapshot after)
+        {
+            if (Lobby == 0 || !CheckedLobbies.Add(Lobby) || !LobbyEnemyKeys.TryGetValue(0, out var first))
+            {
+                return;
+            }
+            var keys = after.EnemyKeys();
+            var game = dayBaseline.EnemyKeys();
+            var lethalLib = first.Where(k => k.StartsWith("lethallib:", StringComparison.OrdinalIgnoreCase)).ToList();
+            var lost = first.Where(k => !game.Contains(k)).ToList();
+            if (lost.Count > 0)
+            {
+                Report.Info($"{Day}: the game's lists lost {lost.Count} enemy(ies) of the first lobby; appended again by the config: {Report.Join(lost.Where(keys.Contains))}; "
+                    + $"left out (no weight above 0 in the config): {Report.Join(lost.Where(k => !keys.Contains(k)))}");
+            }
+            // SpawnControl only edits weights and appends: an enemy the game lists today must still be listed after it.
+            // One the game lost is only listed again if the config weights it, which the weight checks cover.
+            var missing = first.Where(k => game.Contains(k) && !keys.Contains(k)).ToList();
+            Report.Check(missing.Count == 0, $"{Day}: every enemy of the first lobby the game still lists is still listed after SpawnControl ({first.Count - lost.Count} of {first.Count}, LethalLib: {Report.Join(lethalLib)})",
+                "missing " + Report.Join(missing));
         }
 
         private static void CheckLanding(RoundManager roundManager)
@@ -267,8 +319,10 @@ namespace SpawnControl.InGameHarness
                 var list = List(roundManager, Array.IndexOf(PoolNames, pool.Key));
                 foreach (var enemy in pool.Value)
                 {
+                    // An enemy listed several times weighs the sum of its entries: SpawnControl puts the weight on
+                    // the first one and 0 on the others (PoolPlanner).
                     var entries = list.Where(e => e?.enemyType != null && Keys.Comparer.Equals(Keys.Enemy(e.enemyType), enemy.Key)).ToList();
-                    var ok = entries.Count == 0 ? enemy.Value == 0 : entries.All(e => e.rarity == enemy.Value);
+                    var ok = entries.Sum(e => e.rarity) == enemy.Value;
                     Report.Check(ok, $"{Day}: {pool.Key} weight of {enemy.Key} is {enemy.Value}",
                         entries.Count == 0 ? "not listed" : "entries " + Report.Join(entries.Select(e => e.rarity)));
                 }

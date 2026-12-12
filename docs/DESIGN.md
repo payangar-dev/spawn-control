@@ -2,7 +2,7 @@
 
 Mod BepInEx pour Lethal Company v81. Il remplace les règles de spawn des monstres et le choix des intérieurs par une seule config, quel que soit le système qui a enregistré le contenu : vanilla, LethalLevelLoader, LethalLib, DawnLib, ou les configs propres à chaque mod.
 
-État au 11 décembre 2026 : **v1 implémentée** (branche `v1`), conforme à cette conception, couverte par les tests unitaires de `SpawnControl.Core` et par un harnais qui joue des parties sans personne au clavier, en hôte seul (`tests/InGameHarness/`, résultats dans `RESULTS.md`). Le paquet Thunderstore se construit en Release dans `artifacts/` ; rien n'est publié. Le multijoueur n'a pas été observé chez un client (voir « Reste à vérifier »). Ajout du 12 décembre 2026 : réglages selon la météo du jour et maximum par jour des pools, couverts par les tests unitaires ; le scénario en jeu `b-rules` les vérifie mais n'a pas encore été rejoué.
+État au 11 décembre 2026 : **v1 implémentée** (branche `v1`), conforme à cette conception, couverte par les tests unitaires de `SpawnControl.Core` et par un harnais qui joue des parties sans personne au clavier, en hôte seul (`tests/InGameHarness/`, résultats dans `RESULTS.md`). Le paquet Thunderstore se construit en Release dans `artifacts/` ; rien n'est publié. Le multijoueur n'a pas été observé chez un client (voir « Reste à vérifier »). Ajout du 12 décembre 2026 : réglages selon la météo du jour et maximum par jour des pools, couverts par les tests unitaires et vérifiés en jeu par le scénario `b-rules` (bloc météo d'une météo moddée, surcharges d'un monstre, maximum par jour du pool intérieur).
 
 ## Décisions
 
@@ -191,7 +191,7 @@ Rien de ce qui suit n'a pu être vérifié par les tests en jeu, qui tournent en
 - Situations non rencontrées dans les parties de test : ruée, éclipse, appareil retiré, fin de quota, lune défi, nids d'Old Birds, monstre placé hors de son pool (StarlancerAIFix), lunes moddées, plus d'un intérieur ou d'une météo moddée. Elles sont couvertes par la lecture du code et les tests unitaires seulement.
 - Le monstre imposé n'est vérifié que dans son réglage, pas statistiquement dans les tirages ; le budget moisissure seulement dans le décalage du compteur.
 - Le signalement d'une valeur changée par un autre mod en cours de journée (BarberFixes), ajouté après les parties de test.
-- Les réglages selon la météo et le maximum par jour des pools : le scénario `b-rules` les couvre (bloc météo Cloudy, surcharge météo et lune|météo du Bracken, maximum par jour du pool intérieur) mais n'a pas été rejoué. Le comptage des individus d'un groupe n'est vérifié que par lecture du code.
+- Réglages selon la météo et maximum par jour : vérifiés en jeu sur une seule météo moddée et pour le seul pool intérieur ; les modificateurs et combos de météo du pool intérieur ne sont couverts que par les tests unitaires. Le maximum par jour compte les bouches remplies pour un groupe (observé : 5 bouches pour un LightBat), pas les monstres qu'un monstre fait apparaître lui-même en sortant (12 LightBat sont sortis de ces 5 bouches).
 
 ## Hors v1
 
