@@ -33,6 +33,9 @@ namespace SpawnControl.Core
         public ISet<string> Interiors { get; } = new SortedSet<string>(ContentKeys.Comparer);
 
         public ISet<string> Weathers { get; } = new SortedSet<string>(ContentKeys.Comparer);
+
+        /// <summary>Second part of the inside pool's two-part combos: an interior or a weather, unknown only when it is neither.</summary>
+        public ISet<string> InteriorsOrWeathers { get; } = new SortedSet<string>(ContentKeys.Comparer);
     }
 
     /// <summary>Checks of the config that need to know the installed content.</summary>
@@ -69,7 +72,7 @@ namespace SpawnControl.Core
         private static bool Places(EnemyPoolRule rule) =>
             rule.Moons.Values.Any(w => w > 0)
             || rule.Combos.Values.Any(w => w > 0)
-            || rule.Modifiers.Values.Any(m => m.Operation != ModifierOperation.Multiply && m.Value > 0);
+            || rule.InteriorModifiers.Values.Concat(rule.WeatherModifiers.Values).Any(m => m.Operation != ModifierOperation.Multiply && m.Value > 0);
 
         public static ContentReferences References(SpawnConfig config)
         {
@@ -81,30 +84,48 @@ namespace SpawnControl.Core
                 {
                     refs.Interiors.Add(interior);
                 }
-                if (moon.Value.ForcedEnemy?.Enemy is string forced)
+                foreach (var settings in moon.Value.Weathers.Values.Append(moon.Value))
                 {
-                    refs.Enemies.Add(forced);
+                    if (settings.ForcedEnemy?.Enemy is string forced)
+                    {
+                        refs.Enemies.Add(forced);
+                    }
                 }
+                refs.Weathers.UnionWith(moon.Value.Weathers.Keys);
             }
             foreach (var enemy in config.Enemies)
             {
                 refs.Enemies.Add(enemy.Key);
+                foreach (var key in enemy.Value.Overrides.Keys)
+                {
+                    var parts = key.Split(ContentKeys.ComboSeparator);
+                    if (parts.Length == 2)
+                    {
+                        refs.Moons.Add(parts[0]);
+                    }
+                    refs.Weathers.Add(parts[parts.Length - 1]);
+                }
                 foreach (var rule in enemy.Value.Pools)
                 {
-                    var contexts = rule.Key.UsesInteriorContext() ? refs.Interiors : refs.Weathers;
                     foreach (var moon in rule.Value.Moons.Keys.Where(m => m != ContentKeys.AnyMoon))
                     {
                         refs.Moons.Add(moon);
                     }
-                    foreach (var context in rule.Value.Modifiers.Keys)
-                    {
-                        contexts.Add(context);
-                    }
+                    refs.Interiors.UnionWith(rule.Value.InteriorModifiers.Keys);
+                    refs.Weathers.UnionWith(rule.Value.WeatherModifiers.Keys);
                     foreach (var combo in rule.Value.Combos.Keys)
                     {
                         var parts = combo.Split(ContentKeys.ComboSeparator);
                         refs.Moons.Add(parts[0]);
-                        contexts.Add(parts[1]);
+                        if (parts.Length == 3)
+                        {
+                            refs.Interiors.Add(parts[1]);
+                            refs.Weathers.Add(parts[2]);
+                        }
+                        else
+                        {
+                            (rule.Key.UsesInteriorContext() ? refs.InteriorsOrWeathers : refs.Weathers).Add(parts[1]);
+                        }
                     }
                 }
             }

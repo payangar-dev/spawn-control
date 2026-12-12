@@ -58,7 +58,7 @@ namespace SpawnControl.Core.Tests
                   "a:dog": { "inside": { "moons": { "*": 0 } } }
                 }
                 """);
-            var plan = PoolPlanner.Plan(config, Pool.Inside, Moon, null, new[] { E("a:x", 5) },
+            var plan = PoolPlanner.Plan(config, Pool.Inside, Moon, null, null, new[] { E("a:x", 5) },
                 key => key == "a:bird" ? "needs a nest" : null);
             Assert.Equal(new[] { E("a:bracken", 20) }, plan.Appended);
             var refused = Assert.Single(plan.Refused);
@@ -71,7 +71,7 @@ namespace SpawnControl.Core.Tests
             var config = TestConfigs.Valid("""
                 "enemies": { "a:bird": { "inside": { "moons": { "*": 10 } } } }
                 """);
-            var plan = PoolPlanner.Plan(config, Pool.Inside, Moon, null, new[] { E("a:bird", 1) }, _ => "refused");
+            var plan = PoolPlanner.Plan(config, Pool.Inside, Moon, null, null, new[] { E("a:bird", 1) }, _ => "refused");
             Assert.Equal(new[] { 10 }, plan.Weights);
             Assert.Empty(plan.Refused);
         }
@@ -83,7 +83,7 @@ namespace SpawnControl.Core.Tests
                 "enemies": { "a:x": { "inside": { "moons": { "*": 0 } } }, "a:z": { "inside": { "moons": { "*": 4 } } } }
                 """);
             var game = new[] { E("a:x", 5), E(null, 7) };
-            var plan = PoolPlanner.Plan(config, Pool.Inside, Moon, null, game);
+            var plan = PoolPlanner.Plan(config, Pool.Inside, Moon, null, null, game);
             Assert.Equal(new[] { E("a:x", 0), E(null, 7), E("a:z", 4) }, plan.Result(game));
         }
 
@@ -93,11 +93,11 @@ namespace SpawnControl.Core.Tests
             var config = TestConfigs.Valid("""
                 "moons": { "a:moon": { "wave_interval_hours": 3, "pools": { "outside": { "power": 9 } } } }
                 """);
-            Assert.Equal(9, MoonResolver.Power(config, "A:MOON", Pool.Outside));
-            Assert.Null(MoonResolver.Power(config, Moon, Pool.Inside));
-            Assert.Null(MoonResolver.Power(config, "a:other", Pool.Outside));
-            Assert.Equal(3, MoonResolver.WaveIntervalHours(config, Moon));
-            Assert.Null(MoonResolver.WaveIntervalHours(SpawnConfig.Neutral, Moon));
+            Assert.Equal(9, MoonResolver.Power(config, "A:MOON", null, Pool.Outside));
+            Assert.Null(MoonResolver.Power(config, Moon, null, Pool.Inside));
+            Assert.Null(MoonResolver.Power(config, "a:other", null, Pool.Outside));
+            Assert.Equal(3, MoonResolver.WaveIntervalHours(config, Moon, null));
+            Assert.Null(MoonResolver.WaveIntervalHours(SpawnConfig.Neutral, Moon, null));
         }
 
         [Fact]

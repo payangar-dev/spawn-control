@@ -63,7 +63,7 @@ namespace SpawnControl.Core.Tests
             Assert.Equal(0.2f, titan.ForcedEnemy.Chance);
             Assert.Equal(14, titan.Pool(Pool.Inside)!.Power);
             Assert.Equal(new PerWave(1, 4), titan.Pool(Pool.Inside)!.PerWave);
-            Assert.False(titan.Pool(Pool.Inside)!.Exclusive);
+            Assert.Null(titan.Pool(Pool.Inside)!.Exclusive);
             Assert.True(titan.Pool(Pool.Outside)!.Exclusive);
             Assert.Equal(new PerWave(0, 3), titan.Pool(Pool.Daytime)!.PerWave);
             Assert.Equal(4, titan.Pool(Pool.Weeds)!.Power);
@@ -76,14 +76,14 @@ namespace SpawnControl.Core.Tests
             var inside = bracken.Pool(Pool.Inside)!;
             Assert.Equal(0, inside.Moons["*"]);
             Assert.Equal(20, inside.Moons["lethal_company:titan"]);
-            Assert.Equal(new WeightModifier(ModifierOperation.Multiply, 1.5m), inside.Modifiers["lethal_company:mansion"]);
+            Assert.Equal(new WeightModifier(ModifierOperation.Multiply, 1.5m), inside.InteriorModifiers["lethal_company:mansion"]);
             Assert.Equal(0, inside.Combos["lethal_company:titan|lethal_company:mineshaft"]);
             Assert.Null(bracken.Pool(Pool.Outside));
 
             var dog = config.Enemy("lethal_company:mouthdog")!;
             Assert.Equal(18 * 60, dog.Hours!.Start.MinuteOfDay);
             Assert.Equal(24 * 60, dog.Hours.End.MinuteOfDay);
-            Assert.Equal(new WeightModifier(ModifierOperation.Add, 30m), dog.Pool(Pool.Outside)!.Modifiers["lethal_company:eclipsed"]);
+            Assert.Equal(new WeightModifier(ModifierOperation.Add, 30m), dog.Pool(Pool.Outside)!.WeatherModifiers["lethal_company:eclipsed"]);
         }
 
         [Fact]
@@ -109,7 +109,7 @@ namespace SpawnControl.Core.Tests
             Assert.Null(moon.ForcedEnemy);
             Assert.Null(moon.Pool(Pool.Inside)!.Power);
             Assert.Null(moon.Pool(Pool.Inside)!.PerWave);
-            Assert.False(moon.Pool(Pool.Inside)!.Exclusive);
+            Assert.Null(moon.Pool(Pool.Inside)!.Exclusive);
             Assert.Null(moon.Pool(Pool.Outside));
 
             var enemy = config.Enemy("a:enemy")!;
@@ -153,9 +153,9 @@ namespace SpawnControl.Core.Tests
             Assert.Equal(1f, moon.ForcedEnemy.Chance);
             var enemy = config.Enemy("new:enemy")!;
             Assert.Equal(3, enemy.Pool(Pool.Inside)!.Moons["new:moon"]);
-            Assert.True(enemy.Pool(Pool.Inside)!.Modifiers.ContainsKey("new:interior"));
+            Assert.True(enemy.Pool(Pool.Inside)!.InteriorModifiers.ContainsKey("new:interior"));
             Assert.Equal(7, enemy.Pool(Pool.Inside)!.Combos["new:moon|new:interior"]);
-            Assert.True(enemy.Pool(Pool.Outside)!.Modifiers.ContainsKey("new:weather"));
+            Assert.True(enemy.Pool(Pool.Outside)!.WeatherModifiers.ContainsKey("new:weather"));
             Assert.Equal(2, enemy.Pool(Pool.Outside)!.Combos["new:moon|new:weather"]);
             Assert.Null(config.Moon("old:moon"));
         }

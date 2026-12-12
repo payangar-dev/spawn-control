@@ -35,6 +35,9 @@ namespace SpawnControl.Landing
 
         private static SpawnConfig checkedConfig;
 
+        /// <summary>Map seed, moon and weather of today's first landing; null once the day ended.</summary>
+        private static (int seed, string moon, string weather)? landing;
+
         /// <summary>Loads the config and writes the discovery file as soon as the content is known (in the lobby).</summary>
         public static void Prepare()
         {
@@ -57,7 +60,7 @@ namespace SpawnControl.Landing
                 // (HeavyItemSCPs does when SCP-427-1 spawns).
                 Log.Info("Values the mod set earlier are still in place: putting them back before applying the config again.");
             }
-            Restore();
+            Restore(endOfDay: false);
             if (leftOver)
             {
                 ResetGameBudgets(roundManager);
@@ -86,34 +89,41 @@ namespace SpawnControl.Landing
                 return;
             }
             var interior = ContentIndex.InteriorKey(CurrentFlow(roundManager));
-            var weather = ContentIndex.WeatherKey(level);
+            var weather = LandingWeather(moon, ContentIndex.WeatherKey(level));
             Log.Debug($"Landing on {moon}, interior {interior ?? "unknown"}, weather {weather ?? "unknown"}.");
+            // The weather is fixed in orbit and the same on every machine (StartOfRound.SetPlanetsWeather from the
+            // seed, or WeatherRegistry's synced weathers): everything below follows the weather at landing, and a
+            // weather change during the day replays nothing.
+            if (MoonResolver.WeatherBlock(config, moon, weather) != null)
+            {
+                Log.Info($"Settings of {moon} for the weather {weather} apply today.");
+            }
 
             var rushIndex = RushIndex(roundManager);
             var rushed = rushIndex >= 0 && rushIndex < level.Enemies.Count ? level.Enemies[rushIndex]?.enemyType : null;
             var rushedWeight = rushed != null ? level.Enemies[rushIndex].rarity : 0;
 
-            var lists = new List<(Pool pool, List<SpawnableEnemyWithRarity> list, string context)>
+            var lists = new List<(Pool pool, List<SpawnableEnemyWithRarity> list)>
             {
-                (Pool.Inside, level.Enemies, interior),
-                (Pool.Outside, level.OutsideEnemies, weather),
-                (Pool.Daytime, level.DaytimeEnemies, weather),
-                (Pool.Weeds, roundManager.WeedEnemies, weather),
+                (Pool.Inside, level.Enemies),
+                (Pool.Outside, level.OutsideEnemies),
+                (Pool.Daytime, level.DaytimeEnemies),
+                (Pool.Weeds, roundManager.WeedEnemies),
             };
             var crossPool = Dependencies.IsLoaded(Dependencies.StarlancerAIFix);
             var after = new Dictionary<Pool, IReadOnlyList<PoolEntry>>();
-            foreach (var (pool, list, context) in lists.Where(l => l.list != null))
+            foreach (var (pool, list) in lists.Where(l => l.list != null))
             {
-                after[pool] = ApplyPool(index, config, pool, list, moon, context, crossPool, key => AppendedType(index, level, pool, key));
+                after[pool] = ApplyPool(index, config, pool, list, moon, interior, weather, crossPool, key => AppendedType(index, level, pool, key));
             }
 
             KeepEnemyRush(roundManager, index, rushIndex, rushed, rushedWeight);
-            ApplyBudgets(roundManager, config, moon, rushed != null);
-            ApplyWaveInterval(roundManager, config, moon);
-            ApplyForcedEnemy(level, index, config, moon);
-            ApplyEnemyValues(index, config, lists.Where(l => l.list != null).SelectMany(l => l.list));
+            ApplyBudgets(roundManager, config, moon, weather, rushed != null);
+            ApplyWaveInterval(roundManager, config, moon, weather);
+            ApplyForcedEnemy(level, index, config, moon, weather);
+            ApplyEnemyValues(index, config, moon, weather, lists.Where(l => l.list != null).SelectMany(l => l.list));
             ShareDailyCounts(config, lists.Where(l => l.list != null).Select(l => l.list), index, after);
-            StartWaves(config, index, moon, lists.Where(l => l.list != null).SelectMany(l => l.list));
+            StartWaves(config, index, moon, weather, lists.Where(l => l.list != null).SelectMany(l => l.list));
         }
 
         /// <summary>
@@ -166,18 +176,46 @@ namespace SpawnControl.Landing
         }
 
         /// <summary>Puts back everything the mod changed today. Called at the end of the day and when leaving the lobby.</summary>
-        public static void Restore()
+        /// <param name="endOfDay">False when <see cref="Apply"/> starts over: the pools' day counts are kept for a mid-day call.</param>
+        public static void Restore(bool endOfDay = true)
         {
             SharedCounts.Clear();
             EnemyValues.Clear();
             ReportedChanges.Clear();
-            WaveRules.Clear();
+            if (endOfDay)
+            {
+                WaveRules.EndDay();
+                landing = null;
+            }
+            else
+            {
+                WaveRules.Clear();
+            }
             if (Undo.IsEmpty)
             {
                 return;
             }
             Undo.Restore();
             Log.Debug("Game values restored.");
+        }
+
+        /// <summary>
+        /// The weather of the day's landing. A mid-day call of <see cref="Apply"/> (same map seed and moon) keeps it,
+        /// even when a weather mod has changed the moon's weather since: a weather change during the day replays nothing.
+        /// </summary>
+        private static string LandingWeather(string moon, string current)
+        {
+            var seed = StartOfRound.Instance.randomMapSeed;
+            if (landing is { } day && day.seed == seed && ContentKeys.Comparer.Equals(day.moon, moon))
+            {
+                if (!ContentKeys.Comparer.Equals(day.weather ?? "", current ?? ""))
+                {
+                    Log.Info($"The weather changed to {current ?? "unknown"} during the day: the settings of the landing's weather ({day.weather ?? "unknown"}) stay.");
+                }
+                return day.weather;
+            }
+            landing = (seed, moon, current);
+            return current;
         }
 
         /// <summary>The interior the dungeon generator was set to, or null before one is chosen.</summary>
@@ -191,10 +229,10 @@ namespace SpawnControl.Landing
             list.Select(e => new PoolEntry(e?.enemyType != null ? index.EnemyKey(e.enemyType) : null, e?.rarity ?? 0)).ToList();
 
         private static IReadOnlyList<PoolEntry> ApplyPool(ContentIndex index, SpawnConfig config, Pool pool,
-            List<SpawnableEnemyWithRarity> list, string moon, string context, bool crossPool, Func<string, EnemyType> appendedType)
+            List<SpawnableEnemyWithRarity> list, string moon, string interior, string weather, bool crossPool, Func<string, EnemyType> appendedType)
         {
             var before = Entries(index, list);
-            var plan = PoolPlanner.Plan(config, pool, moon, context, before, key => Refusal(index, pool, key, crossPool));
+            var plan = PoolPlanner.Plan(config, pool, moon, interior, weather, before, key => Refusal(index, pool, key, crossPool));
             for (var i = 0; i < before.Count; i++)
             {
                 var entry = list[i];
@@ -223,7 +261,8 @@ namespace SpawnControl.Landing
             var changes = PoolListDiff.Changes(before, after);
             if (changes.Count > 0)
             {
-                Log.Info($"{pool.JsonName()} pool on {moon} ({context ?? "unknown " + (pool.UsesInteriorContext() ? "interior" : "weather")}): {string.Join(", ", changes)}.");
+                var context = (pool.UsesInteriorContext() ? (interior ?? "unknown interior") + ", " : "") + (weather ?? "unknown weather");
+                Log.Info($"{pool.JsonName()} pool on {moon} ({context}): {string.Join(", ", changes)}.");
             }
             Log.Debug($"{pool.JsonName()} before: {PoolListDiff.Describe(before)}");
             Log.Debug($"{pool.JsonName()} after:  {(changes.Count == 0 ? "unchanged" : PoolListDiff.Describe(after))}");
@@ -279,10 +318,10 @@ namespace SpawnControl.Landing
         /// Budgets live in the level (read again by the game at each landing and wave) and, for inside and outside,
         /// in RoundManager.currentMax*Power, which RefreshEnemiesList has just set for the day.
         /// </summary>
-        private static void ApplyBudgets(RoundManager roundManager, SpawnConfig config, string moon, bool enemyRush)
+        private static void ApplyBudgets(RoundManager roundManager, SpawnConfig config, string moon, string weather, bool enemyRush)
         {
             var level = roundManager.currentLevel;
-            var inside = MoonResolver.Power(config, moon, Pool.Inside);
+            var inside = MoonResolver.Power(config, moon, weather, Pool.Inside);
             if (inside != null)
             {
                 Undo.Set(level, nameof(level.maxEnemyPowerCount), level.maxEnemyPowerCount, inside.Value, v => level.maxEnemyPowerCount = v);
@@ -296,14 +335,14 @@ namespace SpawnControl.Landing
                     Log.Info($"inside power on {moon}: {inside.Value}.");
                 }
             }
-            var outside = MoonResolver.Power(config, moon, Pool.Outside);
+            var outside = MoonResolver.Power(config, moon, weather, Pool.Outside);
             if (outside != null)
             {
                 Undo.Set(level, nameof(level.maxOutsideEnemyPowerCount), level.maxOutsideEnemyPowerCount, outside.Value, v => level.maxOutsideEnemyPowerCount = v);
                 roundManager.currentMaxOutsidePower = outside.Value;
                 Log.Info($"outside power on {moon}: {outside.Value}.");
             }
-            var daytime = MoonResolver.Power(config, moon, Pool.Daytime);
+            var daytime = MoonResolver.Power(config, moon, weather, Pool.Daytime);
             if (daytime != null)
             {
                 // The daytime pool has no RoundManager budget: SpawnDaytimeEnemiesOutside reads the level's.
@@ -330,9 +369,9 @@ namespace SpawnControl.Landing
             roundManager.currentMaxOutsidePower = level.maxOutsideEnemyPowerCount;
         }
 
-        private static void ApplyWaveInterval(RoundManager roundManager, SpawnConfig config, string moon)
+        private static void ApplyWaveInterval(RoundManager roundManager, SpawnConfig config, string moon, string weather)
         {
-            var hours = MoonResolver.WaveIntervalHours(config, moon);
+            var hours = MoonResolver.WaveIntervalHours(config, moon, weather);
             if (hours == null)
             {
                 return;
@@ -348,15 +387,19 @@ namespace SpawnControl.Landing
             Log.Info($"Waves on {moon}: every {hours.Value} hour(s).");
         }
 
-        /// <summary>Hands today's draws per wave, weed budget and clock windows to the wave hooks (host only).</summary>
-        private static void StartWaves(SpawnConfig config, ContentIndex index, string moon, IEnumerable<SpawnableEnemyWithRarity> entries)
+        /// <summary>Hands today's draws per wave and per day, weed budget and clock windows to the wave hooks (host only).</summary>
+        private static void StartWaves(SpawnConfig config, ContentIndex index, string moon, string weather, IEnumerable<SpawnableEnemyWithRarity> entries)
         {
-            WaveRules.StartDay(config, index, moon, entries);
+            WaveRules.StartDay(config, index, moon, weather, StartOfRound.Instance.randomMapSeed, entries);
             foreach (var pool in Pools.All)
             {
-                if (MoonResolver.PerWave(config, moon, pool) is PerWave perWave)
+                if (MoonResolver.PerWave(config, moon, weather, pool) is PerWave perWave)
                 {
                     Log.Info($"{pool.JsonName()} draws per wave on {moon}: {perWave}.");
+                }
+                if (MoonResolver.MaxPerDay(config, moon, weather, pool) is int maxPerDay)
+                {
+                    Log.Info($"{pool.JsonName()} spawns per day on {moon}: at most {maxPerDay}.");
                 }
             }
             if (WaveRules.WeedBudget is int weeds)
@@ -370,9 +413,9 @@ namespace SpawnControl.Landing
         /// so it is set to the very object the list holds. The level's OverrideEnemyRarity is replaced, never edited,
         /// so no other level sharing it is affected.
         /// </summary>
-        private static void ApplyForcedEnemy(SelectableLevel level, ContentIndex index, SpawnConfig config, string moon)
+        private static void ApplyForcedEnemy(SelectableLevel level, ContentIndex index, SpawnConfig config, string moon, string weather)
         {
-            var setting = MoonResolver.ForcedEnemy(config, moon);
+            var setting = MoonResolver.ForcedEnemy(config, moon, weather);
             if (setting == null)
             {
                 return;
@@ -403,23 +446,24 @@ namespace SpawnControl.Landing
         }
 
         /// <summary>
-        /// Power and daily maximum are per enemy, for every moon. Written to every EnemyType object of the enemy: the
-        /// one its prefab carries (counted once spawned) and the ones today's lists hold (checked when drawing).
+        /// Power and daily maximum are per enemy, with the overrides of the day's moon and weather. Written to every
+        /// EnemyType object of the enemy: the one its prefab carries (counted once spawned) and the ones today's lists
+        /// hold (checked when drawing).
         /// </summary>
-        private static void ApplyEnemyValues(ContentIndex index, SpawnConfig config, IEnumerable<SpawnableEnemyWithRarity> entries)
+        private static void ApplyEnemyValues(ContentIndex index, SpawnConfig config, string moon, string weather, IEnumerable<SpawnableEnemyWithRarity> entries)
         {
             var listed = entries.Where(e => e?.enemyType != null).Select(e => e.enemyType).Distinct().ToList();
-            foreach (var enemy in config.Enemies.Where(e => e.Value.Power != null || e.Value.MaxPerDay != null).OrderBy(e => e.Key, ContentKeys.Comparer))
+            foreach (var enemy in config.Enemies.OrderBy(e => e.Key, ContentKeys.Comparer))
             {
-                var info = index.EnemyInfo(enemy.Key);
+                var power = EnemyResolver.Power(enemy.Value, moon, weather);
+                var maxPerDay = EnemyResolver.MaxPerDay(enemy.Value, moon, weather);
+                var info = power != null || maxPerDay != null ? index.EnemyInfo(enemy.Key) : null;
                 if (info == null)
                 {
                     continue;
                 }
                 var types = new HashSet<EnemyType> { ContentIndex.Canonical(info.EnemyType), info.EnemyType };
                 types.UnionWith(listed.Where(t => ContentKeys.Comparer.Equals(index.EnemyKey(t), enemy.Key)));
-                var power = enemy.Value.Power;
-                var maxPerDay = enemy.Value.MaxPerDay;
                 foreach (var type in types)
                 {
                     if (power != null)
@@ -467,6 +511,7 @@ namespace SpawnControl.Landing
             Report("moon", refs.Moons, index.Moons.Contains);
             Report("interior", refs.Interiors, index.Interiors.Contains);
             Report("weather", refs.Weathers, index.Weathers.Contains);
+            Report("interior or weather", refs.InteriorsOrWeathers, k => index.Interiors.Contains(k) || index.Weathers.Contains(k));
 
             var crossPool = Dependencies.IsLoaded(Dependencies.StarlancerAIFix);
             foreach (var placement in ConfigChecks.CrossPoolPlacements(config, k => index.EnemyType(k) is EnemyType t ? ContentIndex.HomePool(t) : (Pool?)null,

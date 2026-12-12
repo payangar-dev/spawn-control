@@ -29,9 +29,13 @@ namespace SpawnControl.Core
         public EnemyConfig? Enemy(string enemy) => Enemies.TryGetValue(enemy, out var config) ? config : null;
     }
 
+    /// <summary>
+    /// Settings of a moon, or of a moon on one weather (an entry of <see cref="Weathers"/>). A weather block overrides
+    /// its moon field by field; see <see cref="MoonResolver"/>.
+    /// </summary>
     public sealed class MoonConfig
     {
-        /// <summary>Interior key to weight. Null keeps the game's interiors; otherwise only the listed ones can appear.</summary>
+        /// <summary>Interior key to weight. Null keeps the game's interiors; otherwise only the listed ones can appear. Always null in a weather block.</summary>
         public IReadOnlyDictionary<string, int>? Interiors { get; internal set; }
 
         /// <summary>Whole game hours between two spawn waves. Null keeps the game's interval.</summary>
@@ -44,6 +48,11 @@ namespace SpawnControl.Core
         public IReadOnlyDictionary<Pool, PoolSettings> Pools { get; internal set; } = new Dictionary<Pool, PoolSettings>();
 
         public PoolSettings? Pool(Pool pool) => Pools.TryGetValue(pool, out var settings) ? settings : null;
+
+        /// <summary>Weather key to the settings that apply on that weather. Always empty in a weather block.</summary>
+        public IReadOnlyDictionary<string, MoonConfig> Weathers { get; internal set; } = new Dictionary<string, MoonConfig>(ContentKeys.Comparer);
+
+        public MoonConfig? Weather(string weather) => Weathers.TryGetValue(weather, out var config) ? config : null;
     }
 
     /// <summary>Settings of one pool on one moon.</summary>
@@ -55,8 +64,13 @@ namespace SpawnControl.Core
         /// <summary>Minimum and maximum spawn draws per wave. Null keeps the game's behavior.</summary>
         public PerWave? PerWave { get; internal set; }
 
-        /// <summary>When true, only the enemies the config gives a weight on this moon can spawn in this pool.</summary>
-        public bool Exclusive { get; internal set; }
+        /// <summary>
+        /// Spawns of the pool in the day, counted in individuals (each member of a group counts). Null: no limit.
+        /// </summary>
+        public int? MaxPerDay { get; internal set; }
+
+        /// <summary>When true, only the enemies the config gives a weight on this moon can spawn in this pool. Null keeps false, or the moon's value in a weather block.</summary>
+        public bool? Exclusive { get; internal set; }
     }
 
     public readonly struct PerWave
@@ -111,6 +125,22 @@ namespace SpawnControl.Core
         public IReadOnlyDictionary<Pool, EnemyPoolRule> Pools { get; internal set; } = new Dictionary<Pool, EnemyPoolRule>();
 
         public EnemyPoolRule? Pool(Pool pool) => Pools.TryGetValue(pool, out var rule) ? rule : null;
+
+        /// <summary>
+        /// Weather key or <see cref="ContentKeys.Combo(string, string)"/> "moon|weather" key to values that replace the
+        /// base ones, field by field. See <see cref="EnemyResolver"/>.
+        /// </summary>
+        public IReadOnlyDictionary<string, EnemyOverride> Overrides { get; internal set; } = new Dictionary<string, EnemyOverride>(ContentKeys.Comparer);
+    }
+
+    /// <summary>Values of an enemy for one weather, or one moon on one weather. Null keeps the less specific value.</summary>
+    public sealed class EnemyOverride
+    {
+        public float? Power { get; internal set; }
+
+        public int? MaxPerDay { get; internal set; }
+
+        public TimeWindow? Hours { get; internal set; }
     }
 
     /// <summary>Weight rules of one enemy in one pool. See <see cref="WeightResolver"/> for the precedence.</summary>
@@ -119,10 +149,16 @@ namespace SpawnControl.Core
         /// <summary>Moon key (or <see cref="ContentKeys.AnyMoon"/>) to base weight.</summary>
         public IReadOnlyDictionary<string, int> Moons { get; internal set; } = new Dictionary<string, int>(ContentKeys.Comparer);
 
-        /// <summary>Interior key (inside pool) or weather key (outside pools) to modifier.</summary>
-        public IReadOnlyDictionary<string, WeightModifier> Modifiers { get; internal set; } = new Dictionary<string, WeightModifier>(ContentKeys.Comparer);
+        /// <summary>Interior key to modifier (inside pool only).</summary>
+        public IReadOnlyDictionary<string, WeightModifier> InteriorModifiers { get; internal set; } = new Dictionary<string, WeightModifier>(ContentKeys.Comparer);
 
-        /// <summary><see cref="ContentKeys.Combo"/> key to weight; wins over everything else.</summary>
+        /// <summary>Weather key to modifier.</summary>
+        public IReadOnlyDictionary<string, WeightModifier> WeatherModifiers { get; internal set; } = new Dictionary<string, WeightModifier>(ContentKeys.Comparer);
+
+        /// <summary>
+        /// Combo key to weight; wins over everything else. "moon|weather" in every pool; in the inside pool also
+        /// "moon|interior" and "moon|interior|weather".
+        /// </summary>
         public IReadOnlyDictionary<string, int> Combos { get; internal set; } = new Dictionary<string, int>(ContentKeys.Comparer);
     }
 }

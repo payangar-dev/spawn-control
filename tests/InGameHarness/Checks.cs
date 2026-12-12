@@ -81,6 +81,12 @@ namespace SpawnControl.InGameHarness
 
         private static float weedPowerBefore;
 
+        /// <summary>Individuals each pool spawned today (inside: enemies assigned to a vent), seen around its draws.</summary>
+        private static readonly int[] PoolSpawns = new int[PoolNames.Length];
+
+        /// <summary>The count <see cref="Individuals"/> gave when the pool's current draw started, or -1 when SpawnControl refused it.</summary>
+        private static readonly int[] DrawStart = new int[PoolNames.Length];
+
         public static void Init(Scenario scenario)
         {
             Scenario = scenario;
@@ -101,6 +107,11 @@ namespace SpawnControl.InGameHarness
             foreach (var wave in Waves)
             {
                 wave.Open = false;
+            }
+            for (var i = 0; i < PoolSpawns.Length; i++)
+            {
+                PoolSpawns[i] = 0;
+                DrawStart[i] = -1;
             }
         }
 
@@ -379,6 +390,7 @@ namespace SpawnControl.InGameHarness
         [HarmonyAfter(SpawnControlId)]
         private static void AfterInsideDrawPrefix(RoundManager __instance, float spawnTime, bool __runOriginal) => Guard("inside draw", () =>
         {
+            StartDraw(Inside, __runOriginal);
             if (!__runOriginal)
             {
                 Waves[Inside].Refused++;
@@ -514,10 +526,16 @@ namespace SpawnControl.InGameHarness
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
         [HarmonyAfter(SpawnControlId)]
-        private static void AfterWeedDrawPrefix(RoundManager __instance) => Guard("weed draw", () =>
+        private static void AfterWeedDrawPrefix(RoundManager __instance, bool __runOriginal) => Guard("weed draw", () =>
         {
             if (!IsServer)
             {
+                return;
+            }
+            StartDraw(Weeds, __runOriginal);
+            if (!__runOriginal)
+            {
+                Report.Info($"{Day}: weed draw refused by SpawnControl.");
                 return;
             }
             var shift = __instance.currentWeedEnemyPower - weedPowerBefore;
@@ -538,6 +556,7 @@ namespace SpawnControl.InGameHarness
         [HarmonyAfter(SpawnControlId)]
         private static void AfterWeedDraw(RoundManager __instance, bool __result) => Guard("weed draw", () =>
         {
+            EndDraw(Weeds);
             if (IsServer)
             {
                 Report.Info($"{Day}: weed draw {(__result ? "spawned" : "found nothing")}, weed power now {__instance.currentWeedEnemyPower}.");
@@ -591,6 +610,10 @@ namespace SpawnControl.InGameHarness
                 Spawns.TryGetValue(max.Key, out var count);
                 Report.Check(count <= max.Value, $"{Day}: {max.Key} spawned {count} time(s), at most {max.Value}");
             }
+            foreach (var max in Scenario.Expect.PoolMaxPerDay ?? new Dictionary<string, int>())
+            {
+                Report.Info($"{Day}: {max.Key} pool spawned {PoolSpawns[Array.IndexOf(PoolNames, max.Key)]} individual(s) today, max per day {max.Value}.");
+            }
             Report.Info($"{Day}: spawns: {Report.Join(Spawns.OrderBy(s => s.Key).Select(s => $"{s.Key} x{s.Value}"))}.");
             Report.FlushTallies(Day);
         });
@@ -613,8 +636,52 @@ namespace SpawnControl.InGameHarness
             wave.Weights = null;
         }
 
+        /// <summary>The pool's max_per_day the scenario expects, or null.</summary>
+        private static int? PoolMax(int pool) =>
+            Scenario.Expect.PoolMaxPerDay != null && Scenario.Expect.PoolMaxPerDay.TryGetValue(PoolNames[pool], out var max) ? max : (int?)null;
+
+        private static bool DayMaxReached(int pool) => PoolMax(pool) is int max && PoolSpawns[pool] >= max;
+
+        /// <summary>
+        /// What a draw adds to: RoundManager.SpawnedEnemies, plus the occupied vents inside (SpawnCycleFixes fills more
+        /// vents for a group in its postfix; a mod that frees the vent and spawns at once moves the enemy between the two).
+        /// </summary>
+        private static int Individuals(int pool)
+        {
+            var roundManager = RoundManager.Instance;
+            return roundManager.SpawnedEnemies.Count + (pool == Inside ? roundManager.allEnemyVents.Count(v => v != null && v.occupied) : 0);
+        }
+
+        /// <summary>
+        /// After SpawnControl's draw prefix: a draw it lets run must find the pool under its max_per_day. Draws
+        /// spawn on the host only.
+        /// </summary>
+        private static void StartDraw(int pool, bool runOriginal)
+        {
+            DrawStart[pool] = -1;
+            if (!IsServer || !Landed || !runOriginal)
+            {
+                return;
+            }
+            if (PoolMax(pool) is int max)
+            {
+                Check(PoolSpawns[pool] < max, $"{PoolNames[pool]} draw allowed only while the pool is under its max per day of {max}", $"{PoolSpawns[pool]} already spawned");
+            }
+            DrawStart[pool] = Individuals(pool);
+        }
+
+        private static void EndDraw(int pool)
+        {
+            if (DrawStart[pool] >= 0)
+            {
+                PoolSpawns[pool] += Math.Max(0, Individuals(pool) - DrawStart[pool]);
+                DrawStart[pool] = -1;
+            }
+        }
+
         private static void CountRefusal(int pool, bool runOriginal)
         {
+            StartDraw(pool, runOriginal);
             if (!runOriginal && Waves[pool].Open)
             {
                 Waves[pool].Refused++;
@@ -623,6 +690,7 @@ namespace SpawnControl.InGameHarness
 
         private static void CountDraw(int pool, bool result)
         {
+            EndDraw(pool);
             var wave = Waves[pool];
             if (!wave.Open)
             {
@@ -649,7 +717,8 @@ namespace SpawnControl.InGameHarness
             wave.Open = false;
             var name = PoolNames[pool];
             var clock = TimeOfDay.Instance != null ? ClockWindow.Text(ClockWindow.ClockMinute(TimeOfDay.Instance, TimeOfDay.Instance.currentDayTime)) : "?";
-            var summary = $"{name} wave at {clock}: {wave.Successes} draw(s), {wave.Failures - wave.Refused} empty, {wave.Refused} refused, minimum field {wave.GameMinimum} -> {wave.Minimum}";
+            var summary = $"{name} wave at {clock}: {wave.Successes} draw(s), {wave.Failures - wave.Refused} empty, {wave.Refused} refused, minimum field {wave.GameMinimum} -> {wave.Minimum}"
+                + (PoolMax(pool) is int dayMax ? $", {PoolSpawns[pool]}/{dayMax} today" : "");
             Report.Info($"{Day}: {summary}{(wave.Escape != null ? $" ({wave.Escape})" : "")}.");
             if (Scenario.Neutral)
             {
@@ -659,11 +728,11 @@ namespace SpawnControl.InGameHarness
             }
             if (Scenario.Expect.PerWave == null || !Scenario.Expect.PerWave.TryGetValue(name, out var limits))
             {
-                Check(wave.Refused == 0, $"no {name} draw refused without per_wave", summary);
+                Check(wave.Refused == 0 || DayMaxReached(pool), $"no {name} draw refused without per_wave, unless the pool reached its max per day", summary);
                 return;
             }
             Check(wave.Successes <= limits[1], $"{name} draws per wave at most {limits[1]}", summary);
-            var reachedMinimum = wave.Successes >= limits[0] || wave.Failures > wave.Refused || wave.Escape != null;
+            var reachedMinimum = wave.Successes >= limits[0] || wave.Failures > wave.Refused || wave.Escape != null || DayMaxReached(pool);
             Check(reachedMinimum, $"{name} draws per wave at least {limits[0]} unless nothing could spawn", summary);
             if (pool == Inside || pool == Outside)
             {

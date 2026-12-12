@@ -74,7 +74,6 @@ namespace SpawnControl.Core.Tests
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"moons\": { \"a:m\": -1 } } } }", "enemies['a:e'].inside.moons['a:m']", "whole-number weight")]
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"moons\": { \"a:m\": 100001 } } } }", "enemies['a:e'].inside.moons['a:m']", "from 0 to 100000")]
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"moons\": [] } } }", "enemies['a:e'].inside.moons", "expected an object")]
-        [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"weathers\": { \"a:w\": \"=1\" } } } }", "enemies['a:e'].inside.weathers", "modified by \"interiors\"")]
         [InlineData("\"enemies\": { \"a:e\": { \"outside\": { \"interiors\": { \"a:i\": \"=1\" } } } }", "enemies['a:e'].outside.interiors", "modified by \"weathers\"")]
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"interiors\": { \"a:i\": 5 } } } }", "enemies['a:e'].inside.interiors['a:i']", "expected a modifier")]
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"interiors\": { \"a:i\": \"*2\" } } } }", "enemies['a:e'].inside.interiors['a:i']", "expected a modifier")]
@@ -83,7 +82,35 @@ namespace SpawnControl.Core.Tests
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"combos\": { \"a:m\": 1 } } } }", "enemies['a:e'].inside.combos['a:m']", "\"moon|interior\"")]
         [InlineData("\"enemies\": { \"a:e\": { \"outside\": { \"combos\": { \"a:m|\": 1 } } } }", "enemies['a:e'].outside.combos['a:m|']", "\"moon|weather\"")]
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"combos\": { \"*|a:i\": 1 } } } }", "enemies['a:e'].inside.combos['*|a:i']", "without \"*\"")]
-        [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"combos\": { \"a|b|c\": 1 } } } }", "enemies['a:e'].inside.combos['a|b|c']", "\"moon|interior\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"combos\": { \"a|b|c|d\": 1 } } } }", "enemies['a:e'].inside.combos['a|b|c|d']", "\"moon|interior|weather\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"outside\": { \"combos\": { \"a:m|a:i|a:w\": 1 } } } }", "enemies['a:e'].outside.combos['a:m|a:i|a:w']", "\"moon|weather\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"combos\": { \"a:m|*|a:w\": 1 } } } }", "enemies['a:e'].inside.combos['a:m|*|a:w']", "without \"*\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"combos\": { \"a:m|a:i|a:w\": 1, \"A:M|A:I|A:W\": 2 } } } }", "enemies['a:e'].inside.combos['A:M|A:I|A:W']", "another combo")]
+        // Moon weather blocks
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": [] } }", "moons['a:m'].weathers", "expected an object")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"a:w\": 3 } } }", "moons['a:m'].weathers['a:w']", "must be an object")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"*\": {} } } }", "moons['a:m'].weathers['*']", "only allowed in an enemy's")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"a:w\": { \"interiors\": { \"a:i\": 1 } } } } }", "moons['a:m'].weathers['a:w'].interiors", "interiors do not depend on the weather")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"a:w\": { \"weathers\": {} } } } }", "moons['a:m'].weathers['a:w'].weathers", "do not nest")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"a:w\": { \"typo\": 1 } } } }", "moons['a:m'].weathers['a:w'].typo", "unknown key")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"a:w\": { \"pools\": { \"inside\": { \"power\": -1 } } } } } }", "moons['a:m'].weathers['a:w'].pools.inside.power", "power budget")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"a:w\": { \"pools\": { \"weeds\": { \"per_wave\": [0, 1] } } } } } }", "moons['a:m'].weathers['a:w'].pools.weeds.per_wave", "not supported for the weeds pool")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"a:w\": {}, \"A:W\": {} } } }", "moons['a:m'].weathers['A:W']", "another key already stands for")]
+        // Pool max per day
+        [InlineData("\"moons\": { \"a:m\": { \"pools\": { \"inside\": { \"max_per_day\": -1 } } } }", "moons['a:m'].pools.inside.max_per_day", "from 0 to 10000")]
+        [InlineData("\"moons\": { \"a:m\": { \"pools\": { \"weeds\": { \"max_per_day\": 1.5 } } } }", "moons['a:m'].pools.weeds.max_per_day", "whole number of spawns")]
+        [InlineData("\"moons\": { \"a:m\": { \"weathers\": { \"a:w\": { \"pools\": { \"outside\": { \"max_per_day\": \"3\" } } } } } }", "moons['a:m'].weathers['a:w'].pools.outside.max_per_day", "whole number of spawns")]
+        // Enemy overrides
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": [] } }", "enemies['a:e'].overrides", "must be an object")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": 3 } } }", "enemies['a:e'].overrides['a:w']", "must be an object")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"*\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['*']", "\"weather\" or \"moon|weather\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:m|a:i|a:w\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['a:m|a:i|a:w']", "\"weather\" or \"moon|weather\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"*|a:w\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['*|a:w']", "without \"*\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": { \"inside\": {} } } } }", "enemies['a:e'].overrides['a:w'].inside", "unknown key")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": { \"power\": -1 } } } }", "enemies['a:e'].overrides['a:w'].power", "from 0 to 10000")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": { \"max_per_day\": 1.5 } } } }", "enemies['a:e'].overrides['a:w'].max_per_day", "whole number")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": { \"hours\": [\"18:00\", \"18:00\"] } } } }", "enemies['a:e'].overrides['a:w'].hours", "same time")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:m|a:w\": { \"power\": 1 }, \"A:M|A:W\": { \"power\": 2 } } } }", "enemies['a:e'].overrides['A:M|A:W']", "another override")]
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"combos\": { \"a:m|a:i\": 1, \"A:M|A:I\": 2 } } } }", "enemies['a:e'].inside.combos['A:M|A:I']", "another combo")]
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"combos\": { \"a:m|a:i\": -2 } } } }", "enemies['a:e'].inside.combos['a:m|a:i']", "whole-number weight")]
         [InlineData("\"enemies\": { \"a:e\": { \"inside\": { \"exclusive\": true } } }", "enemies['a:e'].inside.exclusive", "unknown key")]
@@ -175,6 +202,57 @@ namespace SpawnControl.Core.Tests
                 "enemies": { "a:e": { "inside": { {{rule}} } } }
                 """);
             Assert.Empty(result.Issues);
+        }
+
+        [Fact]
+        public void Warns_about_a_weather_block_exclusive_pool_filled_only_on_other_weathers()
+        {
+            var result = TestConfigs.Parse("""
+                "moons": {
+                  "a:m": { "weathers": { "a:w": { "pools": { "outside": { "exclusive": true } } } } }
+                },
+                "enemies": {
+                  "a:e": { "outside": { "combos": { "a:m|a:other": 5 }, "weathers": { "a:other": "=5" } } }
+                }
+                """);
+            var warning = Assert.Single(result.Issues);
+            Assert.Equal("moons['a:m'].weathers['a:w'].pools.outside", warning.Path);
+            Assert.Contains("nothing will spawn", warning.Message);
+        }
+
+        [Theory]
+        [InlineData("\"combos\": { \"a:m|a:w\": 5 }")]
+        [InlineData("\"weathers\": { \"a:w\": \"+5\" }")]
+        public void A_weather_block_exclusive_pool_filled_on_its_weather_is_not_flagged(string rule)
+        {
+            var result = TestConfigs.Parse($$"""
+                "moons": { "a:m": { "weathers": { "a:w": { "pools": { "outside": { "exclusive": true } } } } } },
+                "enemies": { "a:e": { "outside": { {{rule}} } } }
+                """);
+            Assert.Empty(result.Issues);
+        }
+
+        [Fact]
+        public void Warns_about_an_override_that_sets_nothing()
+        {
+            var result = TestConfigs.Parse("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": {} } } }");
+            Assert.NotNull(result.Config);
+            var warning = Assert.Single(result.Issues);
+            Assert.Equal(IssueSeverity.Warning, warning.Severity);
+            Assert.Equal("enemies['a:e'].overrides['a:w']", warning.Path);
+        }
+
+        [Fact]
+        public void Warns_about_an_exclusive_weather_pool_nobody_can_fill()
+        {
+            var result = TestConfigs.Parse("""
+                "moons": { "a:m": { "weathers": { "a:w": { "pools": { "outside": { "exclusive": true } } } } } },
+                "enemies": { "a:e": { "inside": { "moons": { "a:m": 5 } } } }
+                """);
+            Assert.NotNull(result.Config);
+            var warning = Assert.Single(result.Issues);
+            Assert.Equal(IssueSeverity.Warning, warning.Severity);
+            Assert.Equal("moons['a:m'].weathers['a:w'].pools.outside", warning.Path);
         }
 
         [Fact]

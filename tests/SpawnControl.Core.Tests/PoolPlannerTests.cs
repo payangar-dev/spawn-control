@@ -10,12 +10,12 @@ namespace SpawnControl.Core.Tests
         private static PoolEntry E(string? enemy, int weight) => new PoolEntry(enemy, weight);
 
         private static PoolPlan Plan(string members, params PoolEntry[] game) =>
-            PoolPlanner.Plan(TestConfigs.Valid(members), Pool.Inside, Moon, Interior, game);
+            PoolPlanner.Plan(TestConfigs.Valid(members), Pool.Inside, Moon, Interior, null, game);
 
         [Fact]
         public void Neutral_config_changes_nothing()
         {
-            var plan = PoolPlanner.Plan(SpawnConfig.Neutral, Pool.Inside, Moon, Interior, new[] { E("a:x", 5), E(null, 7), E("a:y", 0) });
+            var plan = PoolPlanner.Plan(SpawnConfig.Neutral, Pool.Inside, Moon, Interior, null, new[] { E("a:x", 5), E(null, 7), E("a:y", 0) });
             Assert.Equal(new[] { 5, 7, 0 }, plan.Weights);
             Assert.Empty(plan.Appended);
         }
@@ -57,9 +57,9 @@ namespace SpawnControl.Core.Tests
                 "enemies": { "a:y": { "inside": { "moons": { "a:moon": 30 } } } }
                 """);
             var game = new[] { E("a:x", 5) };
-            Assert.Equal(new[] { 5 }, PoolPlanner.Plan(config, Pool.Inside, Moon, Interior, game).Weights);
-            Assert.Equal(new[] { 5 }, PoolPlanner.Plan(config, Pool.Outside, "a:other", null, game).Weights);
-            Assert.Equal(new[] { 0 }, PoolPlanner.Plan(config, Pool.Outside, Moon, null, game).Weights);
+            Assert.Equal(new[] { 5 }, PoolPlanner.Plan(config, Pool.Inside, Moon, Interior, null, game).Weights);
+            Assert.Equal(new[] { 5 }, PoolPlanner.Plan(config, Pool.Outside, "a:other", null, null, game).Weights);
+            Assert.Equal(new[] { 0 }, PoolPlanner.Plan(config, Pool.Outside, Moon, null, null, game).Weights);
         }
 
         [Fact]

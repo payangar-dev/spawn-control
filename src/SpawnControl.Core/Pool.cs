@@ -45,8 +45,8 @@ namespace SpawnControl.Core
         }
 
         /// <summary>
-        /// What the per-enemy modifiers of the pool are keyed by: the interior for the inside pool,
-        /// the weather for the three outside pools.
+        /// Whether the interior weighs on the pool: only the inside pool takes interior modifiers and combos. The
+        /// weather weighs on every pool.
         /// </summary>
         public static bool UsesInteriorContext(this Pool pool) => pool == Pool.Inside;
     }

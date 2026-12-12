@@ -8,9 +8,18 @@
       "forced_enemy": { "enemy": "lethal_company:hoarding_bug", "chance": 0.3 },
       "pools": {
         "inside": { "power": 12, "per_wave": [2, 3] },
-        "outside": { "power": 9, "per_wave": [1, 2] },
+        "outside": { "power": 5, "per_wave": [1, 2] },
         "daytime": { "power": 15, "per_wave": [1, 2], "exclusive": true },
         "weeds": { "power": 6 }
+      },
+      "weathers": {
+        "weather_registry:cloudy": {
+          "pools": {
+            "inside": { "max_per_day": 4 },
+            "outside": { "power": 9 }
+          }
+        },
+        "lethal_company:eclipsed": { "pools": { "outside": { "power": 1 } } }
       }
     }
   },
@@ -22,8 +31,12 @@
       }
     },
     "lethal_company:flowerman": {
-      "power": 2,
-      "max_per_day": 1,
+      "power": 5,
+      "max_per_day": 3,
+      "overrides": {
+        "weather_registry:cloudy": { "power": 2, "max_per_day": 2 },
+        "lethal_company:experimentation|weather_registry:cloudy": { "max_per_day": 1 }
+      },
       "inside": { "combos": { "lethal_company:experimentation|lethal_company:mansion": 33 } }
     },
     "lethal_company:crawler": { "hours": ["12:00", "24:00"] },

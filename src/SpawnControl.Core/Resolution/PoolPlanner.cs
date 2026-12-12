@@ -70,10 +70,16 @@ namespace SpawnControl.Core
         /// Why an enemy the config adds cannot go in this pool, or null when it can (see <see cref="PlacementRules"/>).
         /// Only enemies the game does not list in the pool are checked: an entry the game put there stays the game's.
         /// </param>
-        public static PoolPlan Plan(SpawnConfig config, Pool pool, string moon, string? context, IReadOnlyList<PoolEntry> gameEntries,
+        /// <param name="interior">The day's interior key, or null when unknown. Only the inside pool reads it.</param>
+        /// <param name="weather">The day's weather key, or null when unknown.</param>
+        public static PoolPlan Plan(SpawnConfig config, Pool pool, string moon, string? interior, string? weather, IReadOnlyList<PoolEntry> gameEntries,
             Func<string, string?>? refusal = null)
         {
-            var exclusive = config.Moon(moon)?.Pool(pool)?.Exclusive ?? false;
+            var exclusive = MoonResolver.Exclusive(config, moon, weather, pool);
+            if (!pool.UsesInteriorContext())
+            {
+                interior = null;
+            }
 
             // An enemy listed several times weighs the sum of its entries. When the config decides its
             // weight, the first entry carries it and the others drop to 0, so the decided weight is the total.
@@ -98,14 +104,14 @@ namespace SpawnControl.Core
                     continue;
                 }
                 var rule = config.Enemy(entry.Enemy)?.Pool(pool);
-                if (!WeightResolver.Overrides(rule, moon, context, exclusive))
+                if (!WeightResolver.Overrides(rule, moon, interior, weather, exclusive))
                 {
                     weights[i] = entry.Weight;
                 }
                 else
                 {
                     weights[i] = seen.Add(entry.Enemy)
-                        ? WeightResolver.Resolve(rule, moon, context, gameWeights[entry.Enemy], exclusive)
+                        ? WeightResolver.Resolve(rule, moon, interior, weather, gameWeights[entry.Enemy], exclusive)
                         : 0;
                 }
             }
@@ -119,7 +125,7 @@ namespace SpawnControl.Core
                 {
                     continue;
                 }
-                var weight = WeightResolver.Resolve(rule, moon, context, 0, exclusive);
+                var weight = WeightResolver.Resolve(rule, moon, interior, weather, 0, exclusive);
                 if (weight <= 0)
                 {
                     continue;

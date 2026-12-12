@@ -9,7 +9,8 @@ using SpawnControl.Spawning;
 namespace SpawnControl.Patches
 {
     /// <summary>
-    /// Host only. The rhythm of the spawn waves: draws per wave, the weed budget and the enemies' clock windows.
+    /// Host only. The rhythm of the spawn waves: draws per wave, spawns per day, the weed budget and the enemies' clock
+    /// windows.
     /// </summary>
     /// <remarks>
     /// A wave of a pool is one call of its wave method: PlotOutEnemiesForNextHour (inside), SpawnEnemiesOutside,
@@ -39,6 +40,9 @@ namespace SpawnControl.Patches
 
         /// <summary>Whether the current draw of the pool was refused by the maximum.</summary>
         private static readonly bool[] Blocked = new bool[Pools.All.Count];
+
+        /// <summary>Individuals already spawned (or assigned to a vent) when the current draw of the pool started.</summary>
+        private static readonly int[] IndividualsBefore = new int[Pools.All.Count];
 
         /// <summary>Time argument of the last daytime draw of the wave, reused for the extra draws.</summary>
         private static float? daytimeDrawTime;
@@ -234,22 +238,28 @@ namespace SpawnControl.Patches
         [HarmonyFinalizer]
         private static void AfterWeedWave() => ShowHidden(Pool.Weeds);
 
+        /// <summary>The weed wave has no maximum per wave: only the pool's maximum per day refuses a draw.</summary>
         [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnRandomWeedEnemy))]
         [HarmonyPrefix]
         [HarmonyPriority(Priority.First)]
-        private static void BeforeWeedDraw(RoundManager __instance)
+        private static bool BeforeWeedDraw(RoundManager __instance, ref bool __result)
         {
             weedShift = 0f;
             if (!IsActive(__instance))
             {
-                return;
+                return true;
             }
             WaveRules.Ran[(int)Pool.Weeds] = true;
+            if (!BeforeDraw(__instance, Pool.Weeds, ref __result))
+            {
+                return false;
+            }
             if (WaveRules.WeedBudget is int budget)
             {
                 weedShift = WeedBudget.PowerShift(budget);
                 __instance.currentWeedEnemyPower += weedShift;
             }
+            return true;
         }
 
         [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.SpawnRandomWeedEnemy))]
@@ -335,7 +345,10 @@ namespace SpawnControl.Patches
             RaisedMinimum[(int)pool] = null;
         }
 
-        /// <summary>Refuses the draw once the wave's maximum is reached; the game's wave loop stops on false.</summary>
+        /// <summary>
+        /// Refuses the draw once the wave's maximum or the pool's maximum per day is reached; the game's wave loop
+        /// stops on false.
+        /// </summary>
         private static bool BeforeDraw(RoundManager roundManager, Pool pool, ref bool result)
         {
             Blocked[(int)pool] = false;
@@ -344,13 +357,20 @@ namespace SpawnControl.Patches
                 return true;
             }
             var counter = WaveRules.Counter(pool);
-            if (!counter.IsFull)
+            var day = WaveRules.DayCounter(pool);
+            if (!counter.IsFull && !day.IsFull)
             {
+                if (day.Max.HasValue)
+                {
+                    IndividualsBefore[(int)pool] = Individuals(roundManager, pool);
+                }
                 return true;
             }
             Blocked[(int)pool] = true;
             result = false;
-            Log.Debug($"{pool.JsonName()} wave: maximum of {counter.Limits?.Max} draw(s) reached, draw refused.");
+            Log.Debug(counter.IsFull
+                ? $"{pool.JsonName()} wave: maximum of {counter.Limits?.Max} draw(s) reached, draw refused."
+                : $"{pool.JsonName()} pool: maximum of {day.Max} spawn(s) for the day reached, draw refused.");
             return false;
         }
 
@@ -369,6 +389,35 @@ namespace SpawnControl.Patches
             {
                 counter.RecordFailure();
             }
+            var day = WaveRules.DayCounter(pool);
+            if (day.Max.HasValue)
+            {
+                day.Record(Individuals(roundManager, pool) - IndividualsBefore[(int)pool]);
+            }
+        }
+
+        /// <summary>
+        /// What a draw of the pool adds to, so that the difference across the draw counts each member of a group.
+        /// RoundManager.SpawnedEnemies, to which an outside draw adds every enemy it spawns. Inside, also the occupied
+        /// vents: an inside draw assigns its enemy to a vent, and SpawnCycleFixes' postfix, which runs before ours, fills
+        /// more vents for a group. A postfix that frees the vent and spawns the enemy at once (Phenomena's locusts) moves
+        /// it from one to the other, so it still counts once.
+        /// </summary>
+        private static int Individuals(RoundManager roundManager, Pool pool)
+        {
+            var count = roundManager.SpawnedEnemies.Count;
+            if (pool != Pool.Inside)
+            {
+                return count;
+            }
+            foreach (var vent in roundManager.allEnemyVents)
+            {
+                if (vent != null && vent.occupied)
+                {
+                    count++;
+                }
+            }
+            return count;
         }
 
         /// <summary>
@@ -425,7 +474,9 @@ namespace SpawnControl.Patches
                 return;
             }
             LandingApplier.ReportChangedValues();
-            var pools = Pools.All.Where(p => WaveRules.Ran[(int)p]).Select(p => $"{p.JsonName()} {WaveRules.Counter(p).Summary()}").ToList();
+            var pools = Pools.All.Where(p => WaveRules.Ran[(int)p])
+                .Select(p => $"{p.JsonName()} {WaveRules.Counter(p).Summary()}" + (WaveRules.DayCounter(p).Max.HasValue ? ", " + WaveRules.DayCounter(p).Summary() : ""))
+                .ToList();
             if (pools.Count > 0)
             {
                 var time = TimeOfDay.Instance;

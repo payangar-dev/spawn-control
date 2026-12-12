@@ -77,8 +77,31 @@ namespace SpawnControl.Core.Tests
             var refs = ConfigChecks.References(config);
             Assert.Equal(new[] { "a:bracken", "a:dog", "a:nutcracker" }, refs.Enemies);
             Assert.Equal(new[] { "a:dine", "a:march", "a:rend", "a:titan", "a:vow" }, refs.Moons);
-            Assert.Equal(new[] { "a:facility", "a:mansion", "a:mineshaft" }, refs.Interiors);
+            Assert.Equal(new[] { "a:facility", "a:mansion" }, refs.Interiors);
             Assert.Equal(new[] { "a:foggy", "a:rainy" }, refs.Weathers);
+            Assert.Equal(new[] { "a:mineshaft" }, refs.InteriorsOrWeathers);
+        }
+
+        [Fact]
+        public void Lists_the_keys_of_weather_blocks_overrides_and_weather_combos()
+        {
+            var config = TestConfigs.Valid("""
+                "moons": {
+                  "a:titan": { "weathers": { "a:eclipsed": { "forced_enemy": { "enemy": "a:nutcracker", "chance": 1 } } } }
+                },
+                "enemies": {
+                  "a:dog": {
+                    "overrides": { "a:stormy": { "power": 1 }, "a:rend|a:foggy": { "hours": ["06:00", "12:00"] } },
+                    "inside": { "weathers": { "a:rainy": "x2" }, "combos": { "a:dine|a:mansion|a:flooded": 1 } }
+                  }
+                }
+                """);
+            var refs = ConfigChecks.References(config);
+            Assert.Equal(new[] { "a:dog", "a:nutcracker" }, refs.Enemies);
+            Assert.Equal(new[] { "a:dine", "a:rend", "a:titan" }, refs.Moons);
+            Assert.Equal(new[] { "a:mansion" }, refs.Interiors);
+            Assert.Equal(new[] { "a:eclipsed", "a:flooded", "a:foggy", "a:rainy", "a:stormy" }, refs.Weathers);
+            Assert.Empty(refs.InteriorsOrWeathers);
         }
     }
 }

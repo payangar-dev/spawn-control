@@ -2,19 +2,21 @@
 
 Mod BepInEx pour Lethal Company v81. Il remplace les règles de spawn des monstres et le choix des intérieurs par une seule config, quel que soit le système qui a enregistré le contenu : vanilla, LethalLevelLoader, LethalLib, DawnLib, ou les configs propres à chaque mod.
 
-État au 11 décembre 2026 : **v1 implémentée** (branche `v1`), conforme à cette conception, couverte par les tests unitaires de `SpawnControl.Core` et par un harnais qui joue des parties sans personne au clavier, en hôte seul (`tests/InGameHarness/`, résultats dans `RESULTS.md`). Le paquet Thunderstore se construit en Release dans `artifacts/` ; rien n'est publié. Le multijoueur n'a pas été observé chez un client (voir « Reste à vérifier »).
+État au 11 décembre 2026 : **v1 implémentée** (branche `v1`), conforme à cette conception, couverte par les tests unitaires de `SpawnControl.Core` et par un harnais qui joue des parties sans personne au clavier, en hôte seul (`tests/InGameHarness/`, résultats dans `RESULTS.md`). Le paquet Thunderstore se construit en Release dans `artifacts/` ; rien n'est publié. Le multijoueur n'a pas été observé chez un client (voir « Reste à vérifier »). Ajout du 12 décembre 2026 : réglages selon la météo du jour et maximum par jour des pools, couverts par les tests unitaires ; le scénario en jeu `b-rules` les vérifie mais n'a pas encore été rejoué.
 
 ## Décisions
 
 - **Par défaut, le mod ne change rien.** Installé avec sa config par défaut, le jeu se comporte exactement comme sans lui : une valeur absente de la config garde ce que le jeu et les autres mods ont calculé. Le mod ne livre aucun réglage propre à un modpack ; chaque modpack ou joueur écrit les siens.
 - La config de l'hôte fait foi. Tous les joueurs ont le mod et la même config ; le mod le vérifie à la connexion.
-- Quatre pools : intérieur, extérieur, jour, et moisissure (monstres nés des plaques de spores, dehors ; en vanilla, une liste globale et un budget fixe de 4, que le mod rend réglables par lune). Monstres intérieurs : poids par lune × intérieur. Monstres des trois pools du dehors : poids par lune × météo, n'importe quelle météo, moddée ou non.
+- Quatre pools : intérieur, extérieur, jour, et moisissure (monstres nés des plaques de spores, dehors ; en vanilla, une liste globale et un budget fixe de 4, que le mod rend réglables par lune). Monstres intérieurs : poids par lune × intérieur × météo. Monstres des trois pools du dehors : poids par lune × météo, n'importe quelle météo, moddée ou non.
 - Heures d'apparition : chaque monstre peut avoir une plage horaire, en heure de l'horloge du jeu (`"18:00"`), hors de laquelle il n'est pas tiré : monstres de nuit seulement, de jour seulement, etc. La conversion en temps du jeu se fait à l'exécution, ce qui suit les mods qui changent la durée des heures. La config par défaut reprend l'heure de départ vanilla des monstres de jour.
 - Monstre imposé par une lune (`specialEnemyRarity` : un monstre qui sort avec un pourcentage fixe à chaque vague, par-dessus les poids) : réglé par la config, qui peut le changer ou le supprimer. La config par défaut le reprend tel que le jeu le définit, donc rien ne change tant qu'on n'y touche pas.
 - Budget de diversité (v80 : coût payé à la première apparition d'une espèce dans la journée, budget par lune) : gardé tel quel, il fait partie du mode vanilla. Un autre mode pourra le revoir.
 - Intérieurs : la config dit quels intérieurs apparaissent sur quelles lunes, avec quel poids.
 - Un monstre peut être placé dans un autre pool que le sien (intérieur, extérieur, jour), et il compte alors dans le budget du pool où il apparaît. Cela demande **StarlancerAIFix**, dépendance facultative : il corrige l'IA d'un monstre sorti de son milieu et rend la puissance au budget de l'endroit où il est apparu. Le mod ne refait pas ce travail. Sans StarlancerAIFix, un monstre que la config place hors de son pool n'y est pas ajouté, et le log le dit ; un monstre que le jeu liste déjà dans ce pool n'est pas touché. Le mod gère lui-même ce qui reste : un compteur journalier par monstre qui ne se remet pas à zéro quand un deuxième pool commence à spawner, et le refus des monstres à nid (Old Birds) hors du pool extérieur. Un monstre qui naît de la moisissure (`spawnFromWeeds`, le Bush Wolf en vanilla, que le jeu marque pourtant `isOutsideEnemy`) appartient aussi au pool moisissure : l'y placer ne demande pas StarlancerAIFix.
-- Rythme : intervalle entre vagues (en heures de jeu entières), minimum et maximum de monstres par vague, par lune et par pool.
+- Rythme : intervalle entre vagues (en heures de jeu entières), minimum et maximum de monstres par vague, par lune et par pool, et maximum de monstres par jour d'un pool (`max_per_day`), compté en individus : chaque membre d'un groupe compte.
+- **Réglages selon la météo du jour.** Une lune peut avoir un bloc par météo (`weathers`) qui remplace ses propres réglages champ par champ : intervalle, monstre imposé, et chaque champ de chaque pool (puissance, par vague, par jour, exclusif). Valeur lune|météo, sinon valeur de la lune, sinon valeur du jeu. Un monstre peut avoir des surcharges (`overrides`) par météo ou par lune|météo pour sa puissance, son maximum par jour et sa plage horaire, dans cet ordre de priorité : lune|météo, météo, valeurs de base du monstre. La météo est fixée en orbite avant le levier et identique sur toutes les machines (vanilla : `StartOfRound.SetPlanetsWeather`, tirée de la graine ; WeatherRegistry : `WeatherSync`, des NetworkVariable, WeatherRegistry.decompiled.cs:1461-1556) : tout se résout à l'atterrissage avec la météo de ce moment, et un changement de météo en cours de journée ne rejoue rien : si un mod rappelle `RefreshEnemiesList` en cours de journée, la config est réappliquée avec la météo de l'atterrissage.
+- **Les intérieurs ne dépendent pas de la météo** (décision du 12 décembre 2026) : la table des intérieurs reste par lune, et un bloc météo qui contient `interiors` est refusé avec un message qui le dit.
 - Plusieurs modes de spawn, interchangeables. La v1 ne livre que le mode **vanilla** : `MaxCount` compte les apparitions de la journée, vivantes ou mortes. Les autres modes viendront après.
 - La lune défi hebdomadaire (classement entre joueurs) n'est pas touchée.
 - Une liste qui s'épuise est acceptée : si tous les monstres d'un pool ont atteint leur maximum, plus rien n'apparaît.
@@ -44,7 +46,7 @@ Les listes des lunes, leurs budgets, l'intervalle entre vagues et la puissance o
 | `DungeonManager.GetValidExtendedDungeonFlows` (LethalLevelLoader) | postfix, patché à la main si LethalLevelLoader est là | Intérieurs : LethalLevelLoader envoie, journalise et simule (commande `simulate`) la table de la config |
 | `RoundManager.GenerateNewFloor` | prefix priorité la plus haute et finalizer, toutes les machines | Intérieurs : la table de la config remplace celle de la lune le temps du tirage, quel que soit le chemin (voir « Choix de l'intérieur ») |
 | `RoundManager.RefreshEnemiesList` | postfix priorité haute, toutes les machines | Listes, budgets, intervalle, `PowerLevel` et `MaxCount` ; préserve la ruée |
-| `AssignRandomEnemyToVent`, `SpawnRandomOutsideEnemy`, `SpawnRandomDaytimeEnemy` | prefix, hôte | Maximum par vague : un compteur par vague, renvoie `false` une fois le maximum atteint, ce qui termine proprement la boucle vanilla |
+| `AssignRandomEnemyToVent`, `SpawnRandomOutsideEnemy`, `SpawnRandomDaytimeEnemy`, `SpawnRandomWeedEnemy` | prefix priorité maximale et postfix priorité minimale, hôte | Maximum par vague (pas pour la moisissure) et maximum par jour du pool : un compteur par vague et un par jour, le prefix renvoie `false` une fois l'un des deux atteint, ce qui termine proprement la boucle vanilla |
 | `PlotOutEnemiesForNextHour`, `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside` | prefix et finalizer (postfix pour le jour), hôte | Minimum par vague, réappliqué à chaque vague (le jour n'a pas de minimum en vanilla : tirages ajoutés en postfix) |
 | `PredictAllOutsideEnemies` | prefix priorité maximale et finalizer, hôte | Minimum extérieur pris en compte pour prévoir les nids d'Old Birds, avant le prefix de SpawnCycleFixes qui remplace la prévision (il impose ensuite le minimum de l'éclipse, par-dessus le nôtre, un jour d'éclipse) |
 | `GameNetworkManager.SetConnectionDataBeforeConnecting` | postfix, client | Version du mod ajoutée à la demande de connexion |
@@ -54,6 +56,8 @@ Les listes des lunes, leurs budgets, l'intervalle entre vagues et la puissance o
 | `SpawnEnemiesOutside`, `SpawnDaytimeEnemiesOutside`, `SpawnWeedEnemies` ; `AssignRandomEnemyToVent` | prefix et finalizer, hôte | Plages horaires : poids mis à 0 hors plage le temps de la vague, sans changer l'ordre des listes. À l'intérieur, chaque tirage est jugé à l'heure d'ouverture de sa bouche |
 
 Le minimum est un nombre de tentatives : il reste borné par les bouches libres et par les candidats éligibles. L'éditeur l'affiche ainsi.
+
+Le maximum par jour d'un pool compte des individus, pas des tirages. Le compteur prend la différence, entre notre prefix et notre postfix d'un tirage, du nombre de bouches occupées plus `RoundManager.SpawnedEnemies` (intérieur : le tirage attribue son monstre à une bouche, et le postfix de SpawnCycleFixes, qui passe avant le nôtre, en remplit d'autres pour un groupe ; un postfix qui libère la bouche et fait apparaître le monstre aussitôt, comme celui des criquets de Phenomena, le fait passer de l'un à l'autre sans le perdre) ou de `RoundManager.SpawnedEnemies` seul (dehors : chaque membre du groupe y est ajouté, RoundManager `SpawnRandomOutsideEnemy`, `SpawnRandomDaytimeEnemy`, `SpawnRandomWeedEnemy`). À l'intérieur, un monstre compte donc dès qu'il a sa bouche, comme le jeu compte `numberSpawned`. Le refus se fait avant le tirage, sans connaître le monstre tiré : le dernier tirage accepté peut amener un groupe entier et dépasser le maximum. Le compteur repart de zéro à chaque atterrissage, pas quand un mod rappelle `RefreshEnemiesList` en cours de journée (même graine et même lune) ; la prévision des nids ne le connaît pas.
 
 Une vague d'un pool est un appel de sa méthode de vague ; un tirage est un appel de sa méthode de tirage, et un groupe (`spawnInGroupsOf`, ou les bouches supplémentaires que SpawnCycleFixes remplit pour un groupe) compte pour un tirage. Le minimum relève le champ du jeu (`minEnemiesToSpawn`, `minOutsideEnemiesToSpawn`) le temps de l'appel seulement, pour que les règles du jeu qui le lisent ou l'écrivent entre deux vagues (éclipse, appareil, fin de quota) voient toujours sa propre valeur. Une ligne Info résume chaque vague ; le détail est derrière les logs détaillés.
 
@@ -87,7 +91,7 @@ Le mod remplace donc la table dans `GenerateNewFloor` lui-même, sur chaque mach
 
 ### Multijoueur
 
-- **Ce qui doit être identique** : l'intérieur (sinon chaque joueur génère un bâtiment différent), et l'ordre de la liste intérieure. Tout le reste (vagues, budgets, minimum et maximum) ne tourne que chez l'hôte.
+- **Ce qui doit être identique** : l'intérieur (sinon chaque joueur génère un bâtiment différent), et l'ordre de la liste intérieure. Tout le reste (vagues, budgets, minimum et maximum par vague et par jour) ne tourne que chez l'hôte. La liste intérieure dépend maintenant aussi de la météo (modificateurs, combos, pool exclusif d'un bloc météo) : chaque machine la recalcule avec la météo de l'atterrissage, la même partout puisqu'elle est fixée et synchronisée en orbite. Les valeurs des monstres (puissance, maximum) qui dépendent de la météo sont écrites sur toutes les machines comme avant, mais seul l'hôte s'en sert.
 - **Présence et version** : le client ajoute la version du mod à sa demande de connexion (`spawncontrol:1.0.0`, comme MoreCompany y ajoute `maxslots`), et l'hôte refuse un joueur sans le mod ou avec une autre version, avec un message qui s'affiche dans le menu du joueur.
 - **Config** : un client n'applique que la config de l'hôte, jamais son propre fichier ; tant qu'il ne l'a pas reçue, il applique une config neutre (cas d'un hôte sans le mod). L'hôte envoie sa config (texte JSON brut), sa version, une empreinte SHA-256 et la liste des intérieurs de la config qu'il a installés quand un client a fini de rejoindre (y compris en orbite avec LobbyControl), puis à chaque levier tiré, après avoir relu son fichier. Le fichier n'est relu qu'à ce moment (et à l'ouverture du lobby), jamais pendant l'atterrissage.
 - **Pourquoi aucune attente avant d'atterrir** : Netcode garde une seule file ordonnée de messages sortants par client, quel que soit le mode de livraison, et les deux transports du jeu font passer tout message fiable par un seul canal ordonné (Steam : `SendType.Reliable` ; LAN : le pipeline fiable séquencé). La config envoyée au levier arrive donc chez le client avant les messages de l'atterrissage, dont `GenerateNewLevelClientRpc`.
@@ -116,10 +120,13 @@ Le mod remplace donc la table dans `GenerateNewFloor` lui-même, sur chaque mach
       "wave_interval_hours": 2,
       "forced_enemy": { "enemy": "lethal_company:nutcracker", "chance": 0.2 },
       "pools": {
-        "inside":  { "power": 14, "per_wave": [1, 4] },
+        "inside":  { "power": 14, "per_wave": [1, 4], "max_per_day": 10 },
         "outside": { "power": 10, "per_wave": [0, 2], "exclusive": true },
         "daytime": { "power": 20, "per_wave": [0, 3] },
         "weeds":   { "power": 4 }
+      },
+      "weathers": {
+        "lethal_company:eclipsed": { "pools": { "outside": { "power": 20, "max_per_day": 12 } } }
       }
     }
   },
@@ -135,6 +142,7 @@ Le mod remplace donc la table dans `GenerateNewFloor` lui-même, sur chaque mach
     },
     "lethal_company:mouthdog": {
       "hours": ["18:00", "24:00"],
+      "overrides": { "lethal_company:titan|lethal_company:eclipsed": { "max_per_day": 8 } },
       "outside": {
         "moons": { "*": 10 },
         "weathers": { "eclipsed": "+30", "rainy": "x0.5" }
@@ -144,7 +152,7 @@ Le mod remplace donc la table dans `GenerateNewFloor` lui-même, sur chaque mach
 }
 ```
 
-Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modificateur d'intérieur ou de météo (`=`, `+`, `x`), et une combinaison lune+intérieur l'emporte sur tout. Le bonus d'intérieur propre au jeu (`increasedChanceInterior`, ×1,5 ou +50) s'applique en plus au moment du tirage. La vue « par intérieur » de l'éditeur lit la même table que la vue « par lune ». L'éditeur refuse une lune dont tous les intérieurs sont à 0 : le jeu tirerait alors au hasard.
+Poids d'un monstre dans un pool : poids de la lune (`*` par défaut), puis modificateur d'intérieur (pool intérieur seulement), puis modificateur de météo (`=`, `+`, `x`), les deux s'appliquant quand les deux correspondent ; une combinaison l'emporte sur tout, la plus précise d'abord : lune|intérieur|météo, puis lune|météo, puis lune|intérieur (les deux dernières n'existent qu'au pool intérieur, qui accepte aussi lune|météo ; les pools du dehors n'acceptent que lune|météo). Une clé à deux parties du pool intérieur est cherchée comme intérieur et comme météo : les clés des deux ne se recouvrent pas. Le bonus d'intérieur propre au jeu (`increasedChanceInterior`, ×1,5 ou +50) s'applique en plus au moment du tirage. La vue « par intérieur » de l'éditeur lit la même table que la vue « par lune ». L'éditeur refuse une lune dont tous les intérieurs sont à 0 : le jeu tirerait alors au hasard.
 
 ## Interactions connues avec d'autres mods et mécaniques
 
@@ -183,10 +191,12 @@ Rien de ce qui suit n'a pu être vérifié par les tests en jeu, qui tournent en
 - Situations non rencontrées dans les parties de test : ruée, éclipse, appareil retiré, fin de quota, lune défi, nids d'Old Birds, monstre placé hors de son pool (StarlancerAIFix), lunes moddées, plus d'un intérieur ou d'une météo moddée. Elles sont couvertes par la lecture du code et les tests unitaires seulement.
 - Le monstre imposé n'est vérifié que dans son réglage, pas statistiquement dans les tirages ; le budget moisissure seulement dans le décalage du compteur.
 - Le signalement d'une valeur changée par un autre mod en cours de journée (BarberFixes), ajouté après les parties de test.
+- Les réglages selon la météo et le maximum par jour des pools : le scénario `b-rules` les couvre (bloc météo Cloudy, surcharge météo et lune|météo du Bracken, maximum par jour du pool intérieur) mais n'a pas été rejoué. Le comptage des individus d'un groupe n'est vérifié que par lecture du code.
 
 ## Hors v1
 
 - Éditeur web de la config : en v1, elle s'écrit à la main, avec le relevé et `docs/CONFIG.md`.
 - Autres modes de spawn, dont un maximum de monstres vivants en même temps.
 - Population initiale : N monstres déjà placés dans le niveau à l'atterrissage, hors des bouches, tirés avec les mêmes poids et budgets.
-- Météo sur les monstres intérieurs, interface en jeu, intervalle fractionnaire entre vagues.
+- Interface en jeu, intervalle fractionnaire entre vagues.
+- Intérieurs selon la météo : écartés par décision (voir « Décisions »).

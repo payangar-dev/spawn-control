@@ -85,6 +85,9 @@ namespace SpawnControl.InGameHarness
 
         /// <summary>Enemy key to the most spawns allowed in a day.</summary>
         [JsonProperty("max_spawns")] public Dictionary<string, int> MaxSpawns;
+
+        /// <summary>Pool to its max_per_day: no draw of the pool may run once it spawned that many individuals today.</summary>
+        [JsonProperty("pool_max_per_day")] public Dictionary<string, int> PoolMaxPerDay;
     }
 
     internal sealed class ForcedEnemy

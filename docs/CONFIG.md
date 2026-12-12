@@ -46,7 +46,13 @@ Unknown keys are errors, so a typo never goes unnoticed. JSON comments (`//`, `/
       "inside":  { "power": 14, "per_wave": [1, 4] },
       "outside": { "power": 10, "per_wave": [0, 2], "exclusive": true },
       "daytime": { "power": 20, "per_wave": [0, 3] },
-      "weeds":   { "power": 4 }
+      "weeds":   { "power": 4, "max_per_day": 2 }
+    },
+    "weathers": {
+      "lethal_company:eclipsed": {
+        "wave_interval_hours": 1,
+        "pools": { "outside": { "power": 20, "max_per_day": 12 } }
+      }
     }
   }
 }
@@ -58,6 +64,7 @@ Unknown keys are errors, so a typo never goes unnoticed. JSON comments (`//`, `/
 | `wave_interval_hours` | Game hours between two spawn waves, whole number from 1 to 24. |
 | `forced_enemy` | The moon's forced enemy (the game's `specialEnemyRarity`). `{ "enemy": key, "chance": 0 to 1 }` sets it, `null` removes it. While the enemy can still be drawn, it gets `chance` of every inside draw in place of its own weight; at 1 it takes every draw and every wave has at least one draw; at 0 it keeps its own weight. The game only applies it to an enemy of the moon's inside pool whose weight is above 0 at that moment: give the enemy an inside weight on the moon if the game does not. |
 | `pools` | Settings per pool: `inside`, `outside` (night, outside), `daytime` (day, outside), `weeds` (enemies born from mold patches, outside). |
+| `weathers` | Weather key to settings that apply on that weather only, see [Settings by weather](#settings-by-weather). |
 
 Each pool accepts:
 
@@ -65,7 +72,28 @@ Each pool accepts:
 |---|---|
 | `power` | Power budget of the pool for the day, whole number from 0 to 10000. For `weeds`, replaces the game's fixed budget of 4. |
 | `per_wave` | `[min, max]` spawn draws per wave, each from 0 to 20 (the game's own ceiling). One draw can bring a group for enemies that spawn in groups, including the extra vents SpawnCycleFixes fills for a group: the group counts as one draw. `min` is a number of attempts: free vents, the power budget and eligible enemies still bound it, and a wave still ends at the first draw that finds nothing to spawn. When the game raises its own minimum (eclipse, apparatus pulled, end of quota), the larger of the two applies; `max` still caps the wave. The game has no minimum for `daytime`: the missing draws are made right after its own. The outside `min` also counts when the game places the Old Bird nests at landing (with SpawnCycleFixes on an eclipsed day, the eclipse's minimum is used there instead). Not available for `weeds`. |
+| `max_per_day` | Spawns of the pool in the day, whole number from 0 to 10000, counted in enemies: each member of a group counts. Once the pool reaches it, its draws are refused until the end of the day; the draw that reaches it can still bring its whole group and go past it. Inside, an enemy counts when the game gives it a vent, as the game counts its own daily maximums, so a vent still closed at the end of the day counts too. Available for every pool, `weeds` included. The count starts again at each landing. The Old Bird nests placed at landing do not take it into account. |
 | `exclusive` | `true`: only the enemies this file weights on the moon can spawn in the pool; every other enemy of the game's list drops to 0. Default `false`: enemies this file does not mention keep the game's weight. |
+
+### Settings by weather
+
+```json
+"weathers": {
+  "lethal_company:eclipsed": {
+    "wave_interval_hours": 1,
+    "forced_enemy": null,
+    "pools": {
+      "outside": { "power": 20, "max_per_day": 12, "exclusive": false }
+    }
+  }
+}
+```
+
+A moon's `weathers` maps a weather key to settings for the days the moon has that weather. A weather block takes `wave_interval_hours`, `forced_enemy` and `pools`, with the same values as on the moon. Each value replaces the moon's own, field by field: the weather block's value, else the moon's, else the game's. A block that only sets `pools.outside.power` keeps the moon's `per_wave`, `max_per_day` and `exclusive` for that pool and everything else. To undo a moon setting on a weather, write it in the block: `"forced_enemy": null` removes the forced enemy, `"exclusive": false` opens the pool.
+
+`interiors` is refused in a weather block: the interior does not depend on the weather.
+
+The weather is the day's weather, decided in orbit before the lever is pulled and the same for every player. Everything is applied at landing with it; a weather that changes during the day changes nothing that day.
 
 ## Enemies
 
@@ -96,6 +124,22 @@ Each pool accepts:
 | `max_per_day` | How many can spawn in a day, whole number from 0 to 10000. |
 | `hours` | `["HH:MM", "HH:MM"]`, 24-hour clock as the game shows it. The enemy is not drawn outside this window. The start is included, the end excluded. The window runs forward on the clock from the start to the end, across midnight when the end comes first, and the day starts at 06:00: `["22:00", "02:00"]` runs across midnight, `["18:00", "06:00"]` runs from 18:00 to the end of the day, `["18:00", "10:00"]` allows 06:00 to 10:00 and 18:00 onward. The window follows mods that change the length or number of hours. Inside enemies are checked at the time their vent opens, outside ones when their wave is drawn. An enemy rush still brings its enemy outside its hours, as it does when its weight is 0. Daytime enemies still leave at the game's time whatever their window. |
 | `inside`, `outside`, `daytime`, `weeds` | Weight rules of the enemy in that pool, see below. |
+| `overrides` | `power`, `max_per_day` and `hours` for one weather, or for one moon on one weather, see below. |
+
+### Overrides by weather
+
+```json
+"lethal_company:mouthdog": {
+  "max_per_day": 2,
+  "hours": ["18:00", "24:00"],
+  "overrides": {
+    "lethal_company:eclipsed": { "max_per_day": 6, "hours": ["06:00", "24:00"] },
+    "lethal_company:titan|lethal_company:eclipsed": { "max_per_day": 10 }
+  }
+}
+```
+
+An override is keyed by a weather (`"weather"`) or by a moon on a weather (`"moon|weather"`), and takes `power`, `max_per_day` and `hours` with the same values as on the enemy. Each value is resolved on its own: the `"moon|weather"` override, else the `"weather"` override, else the enemy's own value, else the game's. In the example, on Titan during an eclipse the dog's maximum is 10 and its hours come from the eclipse override; on another eclipsed moon its maximum is 6; on any other day it is 2. An override can replace the hours but not remove them. Like the rest of the config, overrides follow the weather at landing.
 
 ### Weight rules
 
@@ -103,19 +147,67 @@ Each pool accepts:
 |---|---|
 | `moons` | Moon key to weight (whole number, 0 to 100000). `"*"` stands for every moon not listed. |
 | `interiors` | Inside pool only. Interior key to modifier. |
-| `weathers` | Outside pools only (`outside`, `daytime`, `weeds`). Weather key to modifier. |
-| `combos` | `"moon|interior"` (inside pool) or `"moon|weather"` (outside pools) to weight. |
+| `weathers` | Every pool. Weather key to modifier. |
+| `combos` | Combo key to weight. Every pool takes `"moon|weather"`; the inside pool also takes `"moon|interior"` and `"moon|interior|weather"`. |
 
 A modifier is a string: `"=n"` sets the weight to n, `"+n"` adds n (n a whole number), `"xn"` multiplies by n (`"x1.5"`, `"x0.5"`) and rounds to the nearest whole number.
 
-The weight of an enemy in a pool, on a moon, with the day's interior or weather:
+The weight of an enemy in a pool, on a moon, with the day's interior and weather:
 
-1. A matching combo wins over everything else.
+1. A matching combo wins over everything else. When several match, the most specific wins: `"moon|interior|weather"`, then `"moon|weather"`, then `"moon|interior"`.
 2. Otherwise the base is the weight for the moon, else for `"*"`, else the weight the game computed (0 in an `exclusive` pool, and 0 for an enemy the game does not list there).
-3. The interior or weather modifier, if any, then applies to that base.
+3. The interior modifier (inside pool), then the weather modifier, apply to that base; both apply when both match. `"x2"` on the interior and `"+5"` on the weather turn a base of 10 into 25.
 
 The game's own interior bonus (`increasedChanceInterior`) still applies on top when it draws.
 
 A weight above 0 for an enemy the game does not list in that pool adds it to the pool. Placing an enemy in a pool other than its own (an inside enemy outside, for example) requires StarlancerAIFix; without it the enemy is not added to that pool and the log says so. An enemy that spawns from mold (the Bush Wolf in vanilla) belongs to the `weeds` pool as well as its own. Enemies that need a nest (Old Birds) are only added to the `outside` pool. Neither rule touches an enemy the game already lists in the pool.
 
 The game's lists are edited in place and never reordered: a removed enemy stays at weight 0, an added one goes at the end.
+
+## Example: Titan by weather
+
+Titan with a fixed outside pool: few dogs on a normal night, the Angler on half the pool's weight in a blizzard, more dogs and Masked outside during an eclipse.
+
+```json
+{
+  "schema": "spawn-control",
+  "schema_version": 1,
+  "moons": {
+    "lethal_company:titan": {
+      "pools": {
+        "outside": { "power": 10, "per_wave": [0, 2], "exclusive": true }
+      },
+      "weathers": {
+        "lethal_company:eclipsed": {
+          "pools": { "outside": { "power": 20, "per_wave": [1, 3], "max_per_day": 12 } }
+        }
+      }
+    }
+  },
+  "enemies": {
+    "lethal_company:forestgiant": { "outside": { "moons": { "lethal_company:titan": 30 } } },
+    "lethal_company:earth_leviathan": { "outside": { "moons": { "lethal_company:titan": 10 } } },
+    "lethal_company:mouthdog": {
+      "outside": {
+        "moons": { "lethal_company:titan": 10 },
+        "combos": { "lethal_company:titan|lethal_company:eclipsed": 40 }
+      },
+      "overrides": {
+        "lethal_company:titan|lethal_company:eclipsed": { "max_per_day": 8 }
+      }
+    },
+    "beacon_angler:beacon_angler": {
+      "outside": { "combos": { "lethal_company:titan|weather_registry:blizzard": 50 } }
+    },
+    "lethal_company:masked": {
+      "outside": { "combos": { "lethal_company:titan|lethal_company:eclipsed": 20 } }
+    }
+  }
+}
+```
+
+- The outside pool is `exclusive`: only the giant, the leviathan, the dogs, the Angler and the Masked can spawn there, and only with the weights above.
+- On a normal night the dogs weigh 10 against 40 for the giant and the leviathan.
+- In a blizzard the combo gives the Angler 50, as much as the three others together: half the pool's weight (the game's time curves still apply when it draws). On any other weather the Angler has no weight on Titan.
+- During an eclipse the combos give the dogs 40 and add the Masked; the weather block raises the outside budget and the draws per wave, and caps the pool at 12 enemies for the day; the override lets 8 dogs spawn that day.
+- The Masked is an inside enemy: placing it outside needs StarlancerAIFix. The Angler and the blizzard come from mods (`beacon_angler`, WeatherRegistry); the discovery file lists the keys installed in your profile.

@@ -13,7 +13,10 @@ namespace SpawnControl.Core
 
         public const char ComboSeparator = '|';
 
-        /// <summary>Key of a combo entry: "moon|interior" for the inside pool, "moon|weather" for the others.</summary>
+        /// <summary>Key of a two-part combo entry: "moon|interior" or "moon|weather".</summary>
         public static string Combo(string moon, string context) => moon + ComboSeparator + context;
+
+        /// <summary>Key of a three-part combo entry: "moon|interior|weather".</summary>
+        public static string Combo(string moon, string interior, string weather) => Combo(Combo(moon, interior), weather);
     }
 }

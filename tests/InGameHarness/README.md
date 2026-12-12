@@ -21,6 +21,7 @@ Les vérifications encadrent chaque patch de SpawnControl par un patch juste ava
 | Plages horaires : poids à 0 hors plage pendant le tirage, inchangé dans la plage | tirage intérieur (heure d'ouverture de la bouche), vagues du dehors |
 | Budget moisissure : décalage de `currentWeedEnemyPower` de 4 - budget pendant le tirage | `SpawnRandomWeedEnemy` |
 | Maximum de monstres dans la journée | `EnemyAI.Start` |
+| Maximum par jour d'un pool : aucun tirage autorisé une fois le pool à son maximum, compté en individus (bouches occupées à l'intérieur, `SpawnedEnemies` dehors) | méthodes de tirage |
 | Fin de journée : tout ce que SpawnControl a changé revient à la valeur du jeu | postfix de `EndOfGame` |
 | Pas de dérive : les valeurs du jeu à chaque atterrissage sont celles du premier ; second lobby : tous les monstres du premier lobby (LethalLib compris) sont encore listés | atterrissages suivants |
 | Aucune erreur ni exception de SpawnControl | journal BepInEx |

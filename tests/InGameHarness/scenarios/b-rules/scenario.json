@@ -24,6 +24,7 @@
       "lethal_company:crawler": ["12:00", "24:00"],
       "lethal_company:mouthdog": ["06:00", "12:00"]
     },
-    "max_spawns": { "lethal_company:flowerman": 1 }
+    "max_spawns": { "lethal_company:flowerman": 1 },
+    "pool_max_per_day": { "inside": 4 }
   }
 }

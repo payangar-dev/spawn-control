@@ -3,7 +3,7 @@ using System.Linq;
 
 namespace SpawnControl.Core
 {
-    /// <summary>Moon-level settings of the config.</summary>
+    /// <summary>Moon-level settings of the config. Interiors only depend on the moon, never on the weather.</summary>
     public static class MoonResolver
     {
         /// <summary>
@@ -22,16 +22,35 @@ namespace SpawnControl.Core
                 .SelectMany(m => m.Interiors?.Where(i => i.Value > 0).Select(i => i.Key) ?? Enumerable.Empty<string>())
                 .Distinct(ContentKeys.Comparer);
 
+        // Everything below resolves field by field: the moon's weather block for the day's weather, else the moon,
+        // else null (the game's value). The weather is the one fixed in orbit for the landing.
+
         /// <summary>The moon's forced enemy: null keeps the game's, <see cref="ForcedEnemySetting.None"/> removes it.</summary>
-        public static ForcedEnemySetting? ForcedEnemy(SpawnConfig config, string moon) => config.Moon(moon)?.ForcedEnemy;
+        public static ForcedEnemySetting? ForcedEnemy(SpawnConfig config, string moon, string? weather) =>
+            WeatherBlock(config, moon, weather)?.ForcedEnemy ?? config.Moon(moon)?.ForcedEnemy;
 
         /// <summary>The pool's power budget on the moon, or null to keep the game's.</summary>
-        public static int? Power(SpawnConfig config, string moon, Pool pool) => config.Moon(moon)?.Pool(pool)?.Power;
+        public static int? Power(SpawnConfig config, string moon, string? weather, Pool pool) =>
+            WeatherBlock(config, moon, weather)?.Pool(pool)?.Power ?? config.Moon(moon)?.Pool(pool)?.Power;
 
         /// <summary>The pool's draws per wave on the moon, or null to keep the game's.</summary>
-        public static PerWave? PerWave(SpawnConfig config, string moon, Pool pool) => config.Moon(moon)?.Pool(pool)?.PerWave;
+        public static PerWave? PerWave(SpawnConfig config, string moon, string? weather, Pool pool) =>
+            WeatherBlock(config, moon, weather)?.Pool(pool)?.PerWave ?? config.Moon(moon)?.Pool(pool)?.PerWave;
+
+        /// <summary>The pool's spawns allowed in the day, in individuals, or null for no limit.</summary>
+        public static int? MaxPerDay(SpawnConfig config, string moon, string? weather, Pool pool) =>
+            WeatherBlock(config, moon, weather)?.Pool(pool)?.MaxPerDay ?? config.Moon(moon)?.Pool(pool)?.MaxPerDay;
+
+        /// <summary>Whether the pool keeps only the enemies the config weights on the moon.</summary>
+        public static bool Exclusive(SpawnConfig config, string moon, string? weather, Pool pool) =>
+            WeatherBlock(config, moon, weather)?.Pool(pool)?.Exclusive ?? config.Moon(moon)?.Pool(pool)?.Exclusive ?? false;
 
         /// <summary>Whole game hours between two spawn waves on the moon, or null to keep the game's.</summary>
-        public static int? WaveIntervalHours(SpawnConfig config, string moon) => config.Moon(moon)?.WaveIntervalHours;
+        public static int? WaveIntervalHours(SpawnConfig config, string moon, string? weather) =>
+            WeatherBlock(config, moon, weather)?.WaveIntervalHours ?? config.Moon(moon)?.WaveIntervalHours;
+
+        /// <summary>The moon's settings for <paramref name="weather"/>, or null when it has none.</summary>
+        public static MoonConfig? WeatherBlock(SpawnConfig config, string moon, string? weather) =>
+            weather != null ? config.Moon(moon)?.Weather(weather) : null;
     }
 }

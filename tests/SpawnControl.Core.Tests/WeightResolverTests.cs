@@ -14,48 +14,48 @@ namespace SpawnControl.Core.Tests
         [Fact]
         public void No_rule_keeps_the_game_weight()
         {
-            Assert.Equal(42, WeightResolver.Resolve(null, Titan, Mansion, 42, exclusive: false));
-            Assert.False(WeightResolver.Overrides(null, Titan, Mansion, exclusive: false));
+            Assert.Equal(42, WeightResolver.Resolve(null, Titan, Mansion, null, 42, exclusive: false));
+            Assert.False(WeightResolver.Overrides(null, Titan, Mansion, null, exclusive: false));
         }
 
         [Fact]
         public void No_rule_in_an_exclusive_pool_is_zero()
         {
-            Assert.Equal(0, WeightResolver.Resolve(null, Titan, Mansion, 42, exclusive: true));
-            Assert.True(WeightResolver.Overrides(null, Titan, Mansion, exclusive: true));
+            Assert.Equal(0, WeightResolver.Resolve(null, Titan, Mansion, null, 42, exclusive: true));
+            Assert.True(WeightResolver.Overrides(null, Titan, Mansion, null, exclusive: true));
         }
 
         [Fact]
         public void Moon_weight_replaces_the_game_weight()
         {
             var rule = Rule($"\"moons\": {{ \"{Titan}\": 20 }}");
-            Assert.Equal(20, WeightResolver.Resolve(rule, Titan, Mansion, 42, exclusive: false));
+            Assert.Equal(20, WeightResolver.Resolve(rule, Titan, Mansion, null, 42, exclusive: false));
         }
 
         [Fact]
         public void Moon_weight_wins_over_any_moon()
         {
             var rule = Rule($"\"moons\": {{ \"*\": 0, \"{Titan}\": 20 }}");
-            Assert.Equal(20, WeightResolver.Resolve(rule, Titan, Mansion, 42, exclusive: false));
-            Assert.Equal(0, WeightResolver.Resolve(rule, "a:other", Mansion, 42, exclusive: false));
+            Assert.Equal(20, WeightResolver.Resolve(rule, Titan, Mansion, null, 42, exclusive: false));
+            Assert.Equal(0, WeightResolver.Resolve(rule, "a:other", Mansion, null, 42, exclusive: false));
         }
 
         [Fact]
         public void Without_a_moon_entry_the_game_weight_is_the_base()
         {
             var rule = Rule($"\"interiors\": {{ \"{Mansion}\": \"x1.5\" }}");
-            Assert.Equal(15, WeightResolver.Resolve(rule, Titan, Mansion, 10, exclusive: false));
-            Assert.Equal(10, WeightResolver.Resolve(rule, Titan, Mineshaft, 10, exclusive: false));
-            Assert.False(WeightResolver.Overrides(rule, Titan, Mineshaft, exclusive: false));
-            Assert.True(WeightResolver.Overrides(rule, Titan, Mansion, exclusive: false));
+            Assert.Equal(15, WeightResolver.Resolve(rule, Titan, Mansion, null, 10, exclusive: false));
+            Assert.Equal(10, WeightResolver.Resolve(rule, Titan, Mineshaft, null, 10, exclusive: false));
+            Assert.False(WeightResolver.Overrides(rule, Titan, Mineshaft, null, exclusive: false));
+            Assert.True(WeightResolver.Overrides(rule, Titan, Mansion, null, exclusive: false));
         }
 
         [Fact]
         public void Without_a_moon_entry_an_exclusive_pool_starts_from_zero()
         {
             var rule = Rule($"\"interiors\": {{ \"{Mansion}\": \"+5\", \"{Mineshaft}\": \"x3\" }}");
-            Assert.Equal(5, WeightResolver.Resolve(rule, Titan, Mansion, 10, exclusive: true));
-            Assert.Equal(0, WeightResolver.Resolve(rule, Titan, Mineshaft, 10, exclusive: true));
+            Assert.Equal(5, WeightResolver.Resolve(rule, Titan, Mansion, null, 10, exclusive: true));
+            Assert.Equal(0, WeightResolver.Resolve(rule, Titan, Mineshaft, null, 10, exclusive: true));
         }
 
         [Theory]
@@ -65,39 +65,39 @@ namespace SpawnControl.Core.Tests
         public void Context_modifier_applies_to_the_moon_weight(string modifier, int expected)
         {
             var rule = Rule($"\"moons\": {{ \"*\": 20 }}, \"interiors\": {{ \"{Mansion}\": \"{modifier}\" }}");
-            Assert.Equal(expected, WeightResolver.Resolve(rule, Titan, Mansion, 99, exclusive: false));
+            Assert.Equal(expected, WeightResolver.Resolve(rule, Titan, Mansion, null, 99, exclusive: false));
         }
 
         [Fact]
         public void Combo_wins_over_everything()
         {
             var rule = Rule($"\"moons\": {{ \"{Titan}\": 20 }}, \"interiors\": {{ \"{Mineshaft}\": \"+50\" }}, \"combos\": {{ \"{Titan}|{Mineshaft}\": 0 }}");
-            Assert.Equal(0, WeightResolver.Resolve(rule, Titan, Mineshaft, 99, exclusive: false));
-            Assert.Equal(20, WeightResolver.Resolve(rule, Titan, Mansion, 99, exclusive: false));
-            Assert.Equal(149, WeightResolver.Resolve(rule, "a:other", Mineshaft, 99, exclusive: false));
+            Assert.Equal(0, WeightResolver.Resolve(rule, Titan, Mineshaft, null, 99, exclusive: false));
+            Assert.Equal(20, WeightResolver.Resolve(rule, Titan, Mansion, null, 99, exclusive: false));
+            Assert.Equal(149, WeightResolver.Resolve(rule, "a:other", Mineshaft, null, 99, exclusive: false));
         }
 
         [Fact]
         public void Combo_wins_in_an_exclusive_pool_too()
         {
             var rule = Rule($"\"combos\": {{ \"{Titan}|{Mineshaft}\": 12 }}");
-            Assert.Equal(12, WeightResolver.Resolve(rule, Titan, Mineshaft, 99, exclusive: true));
-            Assert.Equal(0, WeightResolver.Resolve(rule, Titan, Mansion, 99, exclusive: true));
+            Assert.Equal(12, WeightResolver.Resolve(rule, Titan, Mineshaft, null, 99, exclusive: true));
+            Assert.Equal(0, WeightResolver.Resolve(rule, Titan, Mansion, null, 99, exclusive: true));
         }
 
         [Fact]
         public void Unknown_context_skips_modifiers_and_combos()
         {
             var rule = Rule($"\"moons\": {{ \"*\": 20 }}, \"interiors\": {{ \"{Mansion}\": \"=1\" }}, \"combos\": {{ \"{Titan}|{Mansion}\": 2 }}");
-            Assert.Equal(20, WeightResolver.Resolve(rule, Titan, null, 99, exclusive: false));
+            Assert.Equal(20, WeightResolver.Resolve(rule, Titan, null, null, 99, exclusive: false));
         }
 
         [Fact]
         public void Lookups_ignore_case()
         {
             var rule = Rule($"\"moons\": {{ \"{Titan}\": 20 }}, \"combos\": {{ \"{Titan}|{Mansion}\": 3 }}");
-            Assert.Equal(20, WeightResolver.Resolve(rule, Titan.ToUpperInvariant(), null, 99, exclusive: false));
-            Assert.Equal(3, WeightResolver.Resolve(rule, Titan.ToUpperInvariant(), Mansion.ToUpperInvariant(), 99, exclusive: false));
+            Assert.Equal(20, WeightResolver.Resolve(rule, Titan.ToUpperInvariant(), null, null, 99, exclusive: false));
+            Assert.Equal(3, WeightResolver.Resolve(rule, Titan.ToUpperInvariant(), Mansion.ToUpperInvariant(), null, 99, exclusive: false));
         }
 
         [Fact]
@@ -111,10 +111,10 @@ namespace SpawnControl.Core.Tests
                 } } }
                 """);
             var rule = config.Enemy("a:dog")!.Pool(Pool.Outside);
-            Assert.Equal(40, WeightResolver.Resolve(rule, "a:march", "a:eclipsed", 0, exclusive: false));
-            Assert.Equal(5, WeightResolver.Resolve(rule, "a:march", "a:rainy", 0, exclusive: false));
-            Assert.Equal(1, WeightResolver.Resolve(rule, "a:titan", "a:rainy", 0, exclusive: false));
-            Assert.Equal(10, WeightResolver.Resolve(rule, "a:titan", "a:none", 0, exclusive: false));
+            Assert.Equal(40, WeightResolver.Resolve(rule, "a:march", null, "a:eclipsed", 0, exclusive: false));
+            Assert.Equal(5, WeightResolver.Resolve(rule, "a:march", null, "a:rainy", 0, exclusive: false));
+            Assert.Equal(1, WeightResolver.Resolve(rule, "a:titan", null, "a:rainy", 0, exclusive: false));
+            Assert.Equal(10, WeightResolver.Resolve(rule, "a:titan", null, "a:none", 0, exclusive: false));
         }
     }
 }

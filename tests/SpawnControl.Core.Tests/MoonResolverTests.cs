@@ -48,10 +48,10 @@ namespace SpawnControl.Core.Tests
                   "a:removed": { "forced_enemy": null }
                 }
                 """);
-            Assert.Null(MoonResolver.ForcedEnemy(config, "a:kept"));
-            Assert.Null(MoonResolver.ForcedEnemy(config, "a:absent"));
-            Assert.Equal("a:nutcracker", MoonResolver.ForcedEnemy(config, "a:changed")!.Enemy);
-            Assert.Same(ForcedEnemySetting.None, MoonResolver.ForcedEnemy(config, "a:removed"));
+            Assert.Null(MoonResolver.ForcedEnemy(config, "a:kept", null));
+            Assert.Null(MoonResolver.ForcedEnemy(config, "a:absent", null));
+            Assert.Equal("a:nutcracker", MoonResolver.ForcedEnemy(config, "a:changed", null)!.Enemy);
+            Assert.Same(ForcedEnemySetting.None, MoonResolver.ForcedEnemy(config, "a:removed", null));
         }
 
         [Fact]
@@ -60,10 +60,10 @@ namespace SpawnControl.Core.Tests
             var config = TestConfigs.Valid("""
                 "moons": { "a:m": { "pools": { "inside": { "per_wave": [1, 4] }, "weeds": { "power": 7 } } } }
                 """);
-            Assert.Equal(new PerWave(1, 4), MoonResolver.PerWave(config, "A:M", Pool.Inside));
-            Assert.Null(MoonResolver.PerWave(config, "a:m", Pool.Outside));
-            Assert.Null(MoonResolver.PerWave(config, "a:other", Pool.Inside));
-            Assert.Equal(7, MoonResolver.Power(config, "a:m", Pool.Weeds));
+            Assert.Equal(new PerWave(1, 4), MoonResolver.PerWave(config, "A:M", null, Pool.Inside));
+            Assert.Null(MoonResolver.PerWave(config, "a:m", null, Pool.Outside));
+            Assert.Null(MoonResolver.PerWave(config, "a:other", null, Pool.Inside));
+            Assert.Equal(7, MoonResolver.Power(config, "a:m", null, Pool.Weeds));
         }
 
         [Fact]

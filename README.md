@@ -10,7 +10,7 @@ Enemies spawn from four pools:
 
 | Pool | Where | Weights depend on |
 |---|---|---|
-| `inside` | vents inside the interior | moon and interior |
+| `inside` | vents inside the interior | moon, interior and weather |
 | `outside` | outside, at night | moon and weather (any weather, modded or not) |
 | `daytime` | outside, during the day | moon and weather |
 | `weeds` | outside, from mold patches (Bush Wolf in vanilla) | moon and weather |
@@ -20,14 +20,16 @@ Per moon:
 - which interiors can appear, and their weights;
 - the power budget of each pool (for `weeds`, replaces the game's fixed budget of 4);
 - the minimum and maximum spawn draws per wave, per pool (not for `weeds`);
+- the maximum spawns per day, per pool (`weeds` included), each member of a group counting;
 - the time between two waves, in game hours;
 - the moon's forced enemy (the game's `specialEnemyRarity`), changed or removed;
-- `exclusive` pools, where only the enemies the config names can spawn.
+- `exclusive` pools, where only the enemies the config names can spawn;
+- all of the above except interiors again for a given weather (`weathers`), so Titan can run another budget, rhythm or exclusive pool during an eclipse. The weather is the one decided before landing, the same for every player.
 
 Per enemy:
 
-- its weight in each pool, per moon, adjusted per interior or weather (`"=n"`, `"+n"`, `"x1.5"`), with `moon|interior` or `moon|weather` combos that win over everything;
-- its power cost and its maximum spawns per day;
+- its weight in each pool, per moon, adjusted per interior (inside) and per weather (`"=n"`, `"+n"`, `"x1.5"`), with `moon|weather` combos, and inside `moon|interior` and `moon|interior|weather` combos, that win over everything;
+- its power cost and its maximum spawns per day, overridable per weather or per moon and weather (`overrides`, hours included);
 - the hours of the clock it can spawn at (`["18:00", "24:00"]` for a night-only enemy); the window follows mods that change the length of hours;
 - a pool other than its own (an inside enemy outside, for example), with StarlancerAIFix installed.
 
@@ -98,7 +100,9 @@ The host's config applies to the whole lobby: the host sends it when a player jo
 - The minimum per wave is a number of attempts: free vents, the power budget and eligible enemies still bound it, and a wave ends at the first draw that finds nothing to spawn. When every enemy of a pool has reached its maximum, nothing more spawns there.
 - An enemy rush still brings its enemy outside its hours, as it does when its weight is 0. Old Bird nests are predicted at landing without the hour windows and the per-wave maximum, so more nests can be placed than waves will wake.
 - Daytime enemies still leave at the game's time, whatever their window.
-- Inside enemies do not depend on the weather.
+- Interiors do not depend on the weather.
+- A pool's maximum per day refuses the draws after it is reached, so the last draw can bring a whole group past it. Old Bird nests are predicted without it.
+- A weather that changes during the day changes nothing that day: everything follows the weather at landing.
 - Wave intervals are whole game hours.
 - Content that DawnLib does not register cannot be named in the config; the discovery file lists such enemies under `unresolved_enemies`.
 - Joining during a day (LateCompany) is not covered.

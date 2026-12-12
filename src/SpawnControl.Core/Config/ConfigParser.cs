@@ -83,7 +83,7 @@ namespace SpawnControl.Core
                             config.Mode = ReadMode(property.Value) ?? config.Mode;
                             break;
                         case "moons":
-                            config.Moons = ReadKeyedObject(property.Value, "moon", ReadMoon);
+                            config.Moons = ReadKeyedObject(property.Value, "moon", o => ReadMoon(o, weatherBlock: false));
                             break;
                         case "enemies":
                             config.Enemies = ReadKeyedObject(property.Value, "enemy", ReadEnemy);
@@ -206,7 +206,8 @@ namespace SpawnControl.Core
                 return result;
             }
 
-            private MoonConfig ReadMoon(JObject obj)
+            /// <param name="weatherBlock">Whether this is an entry of a moon's "weathers": the same keys, minus interiors and weathers.</param>
+            private MoonConfig ReadMoon(JObject obj, bool weatherBlock)
             {
                 var moon = new MoonConfig();
                 foreach (var property in obj.Properties())
@@ -214,8 +215,17 @@ namespace SpawnControl.Core
                     var value = property.Value;
                     switch (property.Name)
                     {
+                        case "interiors" when weatherBlock:
+                            Error(value, "interiors do not depend on the weather: set \"interiors\" on the moon itself.");
+                            break;
                         case "interiors":
                             moon.Interiors = ReadInteriorTable(value);
+                            break;
+                        case "weathers" when weatherBlock:
+                            Error(value, "weather blocks do not nest: a weather block only takes wave_interval_hours, forced_enemy and pools.");
+                            break;
+                        case "weathers":
+                            moon.Weathers = ReadKeyedObject(value, "weather", o => ReadMoon(o, weatherBlock: true));
                             break;
                         case "wave_interval_hours":
                             moon.WaveIntervalHours = ReadInt(value, 1, MaxWaveIntervalHours, "a whole number of game hours");
@@ -309,6 +319,9 @@ namespace SpawnControl.Core
                         case "per_wave":
                             settings.PerWave = ReadPerWave(value);
                             break;
+                        case "max_per_day":
+                            settings.MaxPerDay = ReadInt(value, 0, MaxPerDay, "a whole number of spawns");
+                            break;
                         case "exclusive":
                             if (value.Type == JTokenType.Boolean)
                             {
@@ -378,6 +391,9 @@ namespace SpawnControl.Core
                         case "hours":
                             enemy.Hours = ReadHours(value);
                             break;
+                        case "overrides":
+                            enemy.Overrides = ReadOverrides(value);
+                            break;
                         default:
                             UnknownKey(property);
                             break;
@@ -385,6 +401,62 @@ namespace SpawnControl.Core
                 }
                 enemy.Pools = pools;
                 return enemy;
+            }
+
+            /// <summary>Reads an enemy's "overrides": "weather" or "moon|weather" keys to power, max_per_day and hours.</summary>
+            private IReadOnlyDictionary<string, EnemyOverride> ReadOverrides(JToken token)
+            {
+                var result = new Dictionary<string, EnemyOverride>(ContentKeys.Comparer);
+                if (!(token is JObject obj))
+                {
+                    Error(token, "\"overrides\" must be an object of \"weather\" or \"moon|weather\" key to values.");
+                    return result;
+                }
+                foreach (var property in obj.Properties())
+                {
+                    var key = ReadComboKey(property, 1, 2, "\"weather\" or \"moon|weather\"");
+                    if (key == null)
+                    {
+                        continue;
+                    }
+                    if (!(property.Value is JObject valueObj))
+                    {
+                        Error(property.Value, "an override must be an object with power, max_per_day or hours.");
+                        continue;
+                    }
+                    var values = new EnemyOverride();
+                    foreach (var field in valueObj.Properties())
+                    {
+                        switch (field.Name)
+                        {
+                            case "power":
+                                values.Power = (float?)ReadNumber(field.Value, 0m, MaxPower, $"a number from 0 to {MaxPower}");
+                                break;
+                            case "max_per_day":
+                                values.MaxPerDay = ReadInt(field.Value, 0, MaxPerDay, "a whole number");
+                                break;
+                            case "hours":
+                                values.Hours = ReadHours(field.Value);
+                                break;
+                            default:
+                                UnknownKey(field);
+                                break;
+                        }
+                    }
+                    if (valueObj.Count == 0)
+                    {
+                        Warning(valueObj, "this override sets nothing and has no effect.");
+                    }
+                    if (!result.ContainsKey(key))
+                    {
+                        result[key] = values;
+                    }
+                    else
+                    {
+                        Error(property.Value, $"another override already stands for \"{key}\" (keys ignore case and go through aliases).");
+                    }
+                }
+                return result;
             }
 
             private TimeWindow? ReadHours(JToken token)
@@ -421,7 +493,6 @@ namespace SpawnControl.Core
             private EnemyPoolRule ReadEnemyPoolRule(Pool pool, JObject obj)
             {
                 var rule = new EnemyPoolRule();
-                var contextName = pool.UsesInteriorContext() ? "interiors" : "weathers";
                 foreach (var property in obj.Properties())
                 {
                     var value = property.Value;
@@ -431,17 +502,14 @@ namespace SpawnControl.Core
                             rule.Moons = ReadKeyedValues(value, "moon", allowAnyMoon: true, v => ReadInt(v, 0, WeightModifier.MaxWeight, "a whole-number weight"))
                                 ?? rule.Moons;
                             break;
+                        case "interiors" when !pool.UsesInteriorContext():
+                            Error(value, $"the {pool.JsonName()} pool is modified by \"weathers\", not by interior.");
+                            break;
                         case "interiors":
+                            rule.InteriorModifiers = ReadKeyedValues(value, "interior", allowAnyMoon: false, ReadModifier) ?? rule.InteriorModifiers;
+                            break;
                         case "weathers":
-                            if (property.Name != contextName)
-                            {
-                                Error(value, pool.UsesInteriorContext()
-                                    ? "the inside pool is modified by \"interiors\", not by weather."
-                                    : $"the {pool.JsonName()} pool is modified by \"weathers\", not by interior.");
-                                break;
-                            }
-                            rule.Modifiers = ReadKeyedValues(value, pool.UsesInteriorContext() ? "interior" : "weather", allowAnyMoon: false, ReadModifier)
-                                ?? rule.Modifiers;
+                            rule.WeatherModifiers = ReadKeyedValues(value, "weather", allowAnyMoon: false, ReadModifier) ?? rule.WeatherModifiers;
                             break;
                         case "combos":
                             rule.Combos = ReadCombos(pool, value) ?? rule.Combos;
@@ -451,7 +519,7 @@ namespace SpawnControl.Core
                             break;
                     }
                 }
-                if (rule.Moons.Count == 0 && rule.Modifiers.Count == 0 && rule.Combos.Count == 0)
+                if (rule.Moons.Count == 0 && rule.InteriorModifiers.Count == 0 && rule.WeatherModifiers.Count == 0 && rule.Combos.Count == 0)
                 {
                     Warning(obj, "this rule sets nothing and has no effect.");
                 }
@@ -468,9 +536,13 @@ namespace SpawnControl.Core
                 return modifier;
             }
 
+            /// <summary>
+            /// Combo keys: "moon|weather" in every pool; in the inside pool also "moon|interior" and
+            /// "moon|interior|weather". A two-part key of the inside pool is looked up as both (keys of an interior and
+            /// of a weather never collide).
+            /// </summary>
             private IReadOnlyDictionary<string, int>? ReadCombos(Pool pool, JToken token)
             {
-                var context = pool.UsesInteriorContext() ? "interior" : "weather";
                 if (!(token is JObject obj))
                 {
                     Error(token, "\"combos\" must be an object.");
@@ -479,10 +551,11 @@ namespace SpawnControl.Core
                 var result = new Dictionary<string, int>(ContentKeys.Comparer);
                 foreach (var property in obj.Properties())
                 {
-                    var parts = property.Name.Split(ContentKeys.ComboSeparator);
-                    if (parts.Length != 2 || parts.Any(p => p.Trim().Length == 0 || p.Trim() != p) || parts[0] == ContentKeys.AnyMoon || parts[1] == ContentKeys.AnyMoon)
+                    var key = pool.UsesInteriorContext()
+                        ? ReadComboKey(property, 2, 3, "\"moon|interior\", \"moon|weather\" or \"moon|interior|weather\"")
+                        : ReadComboKey(property, 2, 2, "\"moon|weather\"");
+                    if (key == null)
                     {
-                        Error(property.Value, $"a combo key must be \"moon|{context}\", two keys without \"*\".");
                         continue;
                     }
                     var weight = ReadInt(property.Value, 0, WeightModifier.MaxWeight, "a whole-number weight");
@@ -490,7 +563,6 @@ namespace SpawnControl.Core
                     {
                         continue;
                     }
-                    var key = ContentKeys.Combo(Aliases.Resolve(aliases, parts[0]), Aliases.Resolve(aliases, parts[1]));
                     if (!result.ContainsKey(key))
                     {
                         result[key] = weight.Value;
@@ -501,6 +573,21 @@ namespace SpawnControl.Core
                     }
                 }
                 return result;
+            }
+
+            /// <summary>
+            /// A key of <paramref name="minParts"/> to <paramref name="maxParts"/> content keys joined by "|", each through
+            /// the aliases. Null (and an error) when it has another shape, an empty or padded part, or "*".
+            /// </summary>
+            private string? ReadComboKey(JProperty property, int minParts, int maxParts, string expected)
+            {
+                var parts = property.Name.Split(ContentKeys.ComboSeparator);
+                if (parts.Length < minParts || parts.Length > maxParts || parts.Any(p => p.Trim().Length == 0 || p.Trim() != p || p == ContentKeys.AnyMoon))
+                {
+                    Error(property.Value, $"the key must be {expected}, keys without \"*\".");
+                    return null;
+                }
+                return string.Join(ContentKeys.ComboSeparator.ToString(), parts.Select(p => Aliases.Resolve(aliases, p)));
             }
 
             private IReadOnlyDictionary<Pool, T> ReadPools<T>(JToken token, Func<Pool, JObject, T> read)
@@ -606,7 +693,7 @@ namespace SpawnControl.Core
                 }
                 if (name.IndexOf(ContentKeys.ComboSeparator) >= 0)
                 {
-                    Error(property.Value, $"\"{name}\": \"|\" is only allowed in \"combos\" keys.");
+                    Error(property.Value, $"\"{name}\": \"|\" is only allowed in \"combos\" and \"overrides\" keys.");
                     return false;
                 }
                 return true;
@@ -648,20 +735,33 @@ namespace SpawnControl.Core
             {
                 foreach (var moon in config.Moons)
                 {
-                    foreach (var pool in moon.Value.Pools.Where(p => p.Value.Exclusive))
+                    var moonToken = Keyed(root["moons"], moon.Key);
+                    WarnAboutEmptyExclusivePools(config, moon.Key, null, moon.Value, moonToken ?? root);
+                    foreach (var weather in moon.Value.Weathers)
                     {
-                        if (!config.Enemies.Values.Any(e => CanFill(e.Pool(pool.Key), moon.Key)))
-                        {
-                            var token = root.SelectToken("moons")?.Children<JProperty>()
-                                .FirstOrDefault(p => ContentKeys.Comparer.Equals(Aliases.Resolve(aliases, p.Name), moon.Key))
-                                ?.Value.SelectToken("pools." + pool.Key.JsonName());
-                            Warning(token ?? root, $"exclusive pool with no enemy weighted above 0 on this moon: nothing will spawn in it.");
-                        }
+                        WarnAboutEmptyExclusivePools(config, moon.Key, weather.Key, weather.Value, Keyed(moonToken?["weathers"], weather.Key) ?? moonToken ?? root);
                     }
                 }
             }
 
-            private static bool CanFill(EnemyPoolRule? rule, string moon)
+            /// <param name="weather">The weather of a weather block, or null for the moon's own settings.</param>
+            private void WarnAboutEmptyExclusivePools(SpawnConfig config, string moon, string? weather, MoonConfig settings, JToken token)
+            {
+                foreach (var pool in settings.Pools.Where(p => p.Value.Exclusive == true))
+                {
+                    if (!config.Enemies.Values.Any(e => CanFill(e.Pool(pool.Key), pool.Key, moon, weather)))
+                    {
+                        Warning(token.SelectToken("pools." + pool.Key.JsonName()) ?? token, "exclusive pool with no enemy weighted above 0 on this moon: nothing will spawn in it.");
+                    }
+                }
+            }
+
+            /// <summary>The value of the property of <paramref name="parent"/> whose key stands for <paramref name="key"/>.</summary>
+            private JToken? Keyed(JToken? parent, string key) =>
+                (parent as JObject)?.Properties().FirstOrDefault(p => ContentKeys.Comparer.Equals(Aliases.Resolve(aliases, p.Name), key))?.Value;
+
+            /// <param name="weather">A weather block's weather: only the combos and weather modifiers that can match it count. Null: any.</param>
+            private static bool CanFill(EnemyPoolRule? rule, Pool pool, string moon, string? weather)
             {
                 if (rule == null)
                 {
@@ -669,8 +769,25 @@ namespace SpawnControl.Core
                 }
                 return (rule.Moons.TryGetValue(moon, out var w) && w > 0)
                     || (!rule.Moons.ContainsKey(moon) && rule.Moons.TryGetValue(ContentKeys.AnyMoon, out w) && w > 0)
-                    || rule.Combos.Any(c => c.Value > 0 && c.Key.StartsWith(moon + ContentKeys.ComboSeparator, StringComparison.OrdinalIgnoreCase))
-                    || rule.Modifiers.Values.Any(m => m.Operation != ModifierOperation.Multiply && m.Value > 0);
+                    || rule.Combos.Any(c => c.Value > 0 && ComboCanMatch(c.Key, pool, moon, weather))
+                    || rule.InteriorModifiers.Values
+                        .Concat(rule.WeatherModifiers.Where(m => weather == null || ContentKeys.Comparer.Equals(m.Key, weather)).Select(m => m.Value))
+                        .Any(m => m.Operation != ModifierOperation.Multiply && m.Value > 0);
+            }
+
+            /// <summary>Whether a combo of the moon can match on <paramref name="weather"/>; a two-part inside key may be an interior.</summary>
+            private static bool ComboCanMatch(string key, Pool pool, string moon, string? weather)
+            {
+                var parts = key.Split(ContentKeys.ComboSeparator);
+                if (!ContentKeys.Comparer.Equals(parts[0], moon))
+                {
+                    return false;
+                }
+                if (weather == null || (parts.Length == 2 && pool.UsesInteriorContext()))
+                {
+                    return true;
+                }
+                return ContentKeys.Comparer.Equals(parts[parts.Length - 1], weather);
             }
 
             private static string? TrimmedString(JToken token) => token.Type == JTokenType.String ? token.Value<string>()?.Trim() : null;
