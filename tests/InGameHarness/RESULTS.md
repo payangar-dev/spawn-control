@@ -30,7 +30,7 @@ Observé : **LightBat fait sortir plusieurs chauves-souris d'une même bouche** 
 ### Corrections du harnais
 
 1. **Deuxième lobby.** « Pas de dérive » et « tous les monstres encore listés » comparaient avec les listes du jeu avant SpawnControl. Sur une lune dont LethalLevelLoader gère le contenu (Vow), le jeu perd les monstres LethalLib au deuxième lobby et la config les ajoute en fin de liste : le harnais comptait ces ajouts comme une dérive et les monstres comme absents. Désormais, la dérive admet un seul écart, l'entrée d'un monstre que le jeu ne liste plus dans ce pool (SpawnControl ne retire jamais une entrée du jeu ; un poids ou une valeur mal restaurés restent une dérive). La présence se vérifie après SpawnControl : un monstre que le jeu liste encore doit l'être toujours ; un monstre que le jeu a perdu est signalé, remis ou non selon que la config le pondère (les poids attendus le vérifient). Vu en jeu au lancement 4 : 7 monstres LethalLib perdus par le jeu et remis par la config (Aloe, Black Vulture, LightBat, Locker, Vermin, Leaf Boy, Ogopogo) ; Cabinet (poids 0 dans la config) et Bundy Chainsaw (absent de la config) restent absents, à juste titre : la première correction les exigeait encore (échec du lancement 4), la version finale les signale seulement, puisque le jeu ne les listait plus avant SpawnControl.
-2. **Poids d'un monstre listé plusieurs fois** : la somme de ses entrées, comme le jeu la tire ; SpawnControl met le poids sur la première entrée et 0 sur les suivantes (`PoolPlanner`). Le harnais exigeait la même valeur sur chaque entrée.
+2. **Poids d'un monstre listé plusieurs fois** : la somme de ses entrées, comme le jeu la tire ; SpawnControl met le poids sur une seule entrée et 0 sur les autres (`PoolPlanner`) : la première, sauf pour le monstre imposé (voir plus bas). Le harnais exigeait la même valeur sur chaque entrée.
 
 ### Profil et machine
 
@@ -38,9 +38,11 @@ Observé : **LightBat fait sortir plusieurs chauves-souris d'une même bouche** 
 
 Après le dernier appel, comparaison avec la copie prise avant le lancement 1 : profil 3207 fichiers et 395 dossiers, LocalLow 78 fichiers et 10 dossiers, 0 différence. Les DLL de SpawnControl 1.0.0, le `spawn-control.json` (identique à celui du dossier du modpack) et le `payangar.spawncontrol.cfg` du modpack sont en place, `mods.yml` n'a pas été touché, aucun fichier `SpawnControlHarness` ne reste. Steam tournait déjà avant les tests et n'a pas été arrêté.
 
-### Relevé à la relecture du code, non corrigé
+### Relevé à la relecture du code, corrigé depuis
 
-Un monstre imposé avec une chance entre 0 et 1 n'est jamais imposé si la liste intérieure contient deux fois le même objet `EnemyType` pour ce monstre et que la config règle son poids : le jeu applique la chance à la dernière entrée de ce type (`RoundManager.AssignRandomEnemyToVent`, branche `percentageChance < 1`), alors que SpawnControl met le poids sur la première et 0 sur les suivantes. L'avertissement « pas de poids au-dessus de 0 » ne se déclenche pas. Deux voies : déplacer le poids sur l'entrée que le jeu lira (la dernière sous 1, la première à 1), ou seulement avertir. À décider.
+Un monstre imposé avec une chance entre 0 et 1 n'était jamais imposé si la liste intérieure contenait deux fois le même objet `EnemyType` pour ce monstre et que la config réglait son poids : sous 1, le jeu applique la chance à la dernière entrée de ce type, et à 1 il prend la première (`RoundManager.AssignRandomEnemyToVent`, Assembly-CSharp décompilé, lignes 70962-70998), alors que SpawnControl mettait le poids sur la première et 0 sur les suivantes. L'avertissement « pas de poids au-dessus de 0 » ne se déclenchait pas.
+
+**Corrigé** (décision : déplacer le poids plutôt que seulement avertir). Le poids réglé par la config va sur l'entrée que le jeu lit pour le monstre imposé du jour : la dernière sous 1, la première à 1. Les autres entrées du même monstre passent à 0, la liste garde son ordre et ses entrées. Le monstre imposé est celui de la config, bloc météo de la lune compris, sinon celui du jeu. L'avertissement vérifie désormais cette entrée-là. Couvert par les tests unitaires (`PoolPlannerTests`) ; pas rejoué en jeu.
 
 ## 11 décembre 2026
 

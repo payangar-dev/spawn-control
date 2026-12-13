@@ -72,8 +72,12 @@ namespace SpawnControl.Core
         /// </param>
         /// <param name="interior">The day's interior key, or null when unknown. Only the inside pool reads it.</param>
         /// <param name="weather">The day's weather key, or null when unknown.</param>
+        /// <param name="forcedEntry">
+        /// Index of the entry the game reads for the moon's forced enemy (see <see cref="ForcedEnemyEntry"/>), or null.
+        /// When the config decides that enemy's weight, this entry carries it instead of the enemy's first entry.
+        /// </param>
         public static PoolPlan Plan(SpawnConfig config, Pool pool, string moon, string? interior, string? weather, IReadOnlyList<PoolEntry> gameEntries,
-            Func<string, string?>? refusal = null)
+            Func<string, string?>? refusal = null, int? forcedEntry = null)
         {
             var exclusive = MoonResolver.Exclusive(config, moon, weather, pool);
             if (!pool.UsesInteriorContext())
@@ -82,19 +86,29 @@ namespace SpawnControl.Core
             }
 
             // An enemy listed several times weighs the sum of its entries. When the config decides its
-            // weight, the first entry carries it and the others drop to 0, so the decided weight is the total.
+            // weight, one entry carries it and the others drop to 0, so the decided weight is the total.
+            // That entry is the first, except for the forced enemy: the one the game reads for it.
             var gameWeights = new Dictionary<string, int>(ContentKeys.Comparer);
-            foreach (var entry in gameEntries)
+            var carriers = new Dictionary<string, int>(ContentKeys.Comparer);
+            for (var i = 0; i < gameEntries.Count; i++)
             {
+                var entry = gameEntries[i];
                 if (entry.Enemy != null)
                 {
                     gameWeights.TryGetValue(entry.Enemy, out var sum);
                     gameWeights[entry.Enemy] = sum + entry.Weight;
+                    if (!carriers.ContainsKey(entry.Enemy))
+                    {
+                        carriers[entry.Enemy] = i;
+                    }
                 }
+            }
+            if (forcedEntry is int forced && forced >= 0 && forced < gameEntries.Count && gameEntries[forced].Enemy is string forcedEnemy)
+            {
+                carriers[forcedEnemy] = forced;
             }
 
             var weights = new int[gameEntries.Count];
-            var seen = new HashSet<string>(ContentKeys.Comparer);
             for (var i = 0; i < gameEntries.Count; i++)
             {
                 var entry = gameEntries[i];
@@ -110,7 +124,7 @@ namespace SpawnControl.Core
                 }
                 else
                 {
-                    weights[i] = seen.Add(entry.Enemy)
+                    weights[i] = carriers[entry.Enemy] == i
                         ? WeightResolver.Resolve(rule, moon, interior, weather, gameWeights[entry.Enemy], exclusive)
                         : 0;
                 }

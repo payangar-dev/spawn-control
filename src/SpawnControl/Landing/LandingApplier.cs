@@ -111,10 +111,12 @@ namespace SpawnControl.Landing
                 (Pool.Weeds, roundManager.WeedEnemies),
             };
             var crossPool = Dependencies.IsLoaded(Dependencies.StarlancerAIFix);
+            var forcedEntry = ForcedEntry(level, index, config, moon, weather);
             var after = new Dictionary<Pool, IReadOnlyList<PoolEntry>>();
             foreach (var (pool, list) in lists.Where(l => l.list != null))
             {
-                after[pool] = ApplyPool(index, config, pool, list, moon, interior, weather, crossPool, key => AppendedType(index, level, pool, key));
+                after[pool] = ApplyPool(index, config, pool, list, moon, interior, weather, crossPool, key => AppendedType(index, level, pool, key),
+                    pool == Pool.Inside ? forcedEntry : null);
             }
 
             KeepEnemyRush(roundManager, index, rushIndex, rushed, rushedWeight);
@@ -229,10 +231,11 @@ namespace SpawnControl.Landing
             list.Select(e => new PoolEntry(e?.enemyType != null ? index.EnemyKey(e.enemyType) : null, e?.rarity ?? 0)).ToList();
 
         private static IReadOnlyList<PoolEntry> ApplyPool(ContentIndex index, SpawnConfig config, Pool pool,
-            List<SpawnableEnemyWithRarity> list, string moon, string interior, string weather, bool crossPool, Func<string, EnemyType> appendedType)
+            List<SpawnableEnemyWithRarity> list, string moon, string interior, string weather, bool crossPool, Func<string, EnemyType> appendedType,
+            int? forcedEntry)
         {
             var before = Entries(index, list);
-            var plan = PoolPlanner.Plan(config, pool, moon, interior, weather, before, key => Refusal(index, pool, key, crossPool));
+            var plan = PoolPlanner.Plan(config, pool, moon, interior, weather, before, key => Refusal(index, pool, key, crossPool), forcedEntry);
             for (var i = 0; i < before.Count; i++)
             {
                 var entry = list[i];
@@ -308,7 +311,11 @@ namespace SpawnControl.Landing
             }
             var key = index.EnemyKey(rushed) ?? rushed.enemyName;
             Log.Debug($"Enemy rush on {key} today, inside list index {found}, inside budget {roundManager.currentMaxInsidePower}.");
-            if (found >= 0 && enemies[found].rarity == 0 && weightBefore > 0)
+            // The config's weight may sit on another entry of the enemy (PoolPlanner): look at its total.
+            var rushKey = index.EnemyKey(rushed);
+            var weightNow = found < 0 ? 0 : rushKey == null ? enemies[found].rarity
+                : enemies.Where(e => e?.enemyType != null && ContentKeys.Comparer.Equals(index.EnemyKey(e.enemyType), rushKey)).Sum(e => e.rarity);
+            if (found >= 0 && weightNow == 0 && weightBefore > 0)
             {
                 Log.Info($"Enemy rush on {key} today: it spawns even though the config sets its inside weight to 0, as the game does for a rush.");
             }
@@ -420,16 +427,11 @@ namespace SpawnControl.Landing
             {
                 return;
             }
-            EnemyType type = null;
-            if (setting.Enemy != null)
+            var type = ForcedType(level, index, setting);
+            if (setting.Enemy != null && type == null)
             {
-                type = level.Enemies.FirstOrDefault(e => e?.enemyType != null && ContentKeys.Comparer.Equals(index.EnemyKey(e.enemyType), setting.Enemy))?.enemyType
-                    ?? index.EnemyType(setting.Enemy);
-                if (type == null)
-                {
-                    Log.Warning($"Forced enemy on {moon}: no installed enemy has the key {setting.Enemy}; the game's forced enemy is kept.");
-                    return;
-                }
+                Log.Warning($"Forced enemy on {moon}: no installed enemy has the key {setting.Enemy}; the game's forced enemy is kept.");
+                return;
             }
             var value = new OverrideEnemyRarity { overrideEnemy = type, percentageChance = type == null ? 0f : setting.Chance };
             Undo.Set(level, nameof(level.specialEnemyRarity), level.specialEnemyRarity, value, v => level.specialEnemyRarity = v);
@@ -439,11 +441,48 @@ namespace SpawnControl.Landing
                 return;
             }
             Log.Info($"Forced enemy on {moon}: {setting.Enemy}, chance {setting.Chance}.");
-            if (!level.Enemies.Any(e => e != null && e.enemyType == type && e.rarity > 0))
+            var read = ForcedEnemyEntry.Index(HoldsType(level, type), setting.Chance);
+            if (read == null || level.Enemies[read.Value].rarity <= 0)
             {
-                Log.Warning($"Forced enemy on {moon}: {setting.Enemy} has no inside weight above 0 here, so the game does not force it.");
+                Log.Warning($"Forced enemy on {moon}: {setting.Enemy} has no inside weight above 0 on the entry the game reads for it, so the game does not force it.");
             }
         }
+
+        /// <summary>
+        /// The inside entry the game will read for today's forced enemy, the config's or else the game's, so that the
+        /// enemy's decided weight goes there. Taken before the config's enemies are appended: those have a single entry.
+        /// </summary>
+        private static int? ForcedEntry(SelectableLevel level, ContentIndex index, SpawnConfig config, string moon, string weather)
+        {
+            var setting = MoonResolver.ForcedEnemy(config, moon, weather);
+            var type = setting != null ? ForcedType(level, index, setting) : null;
+            if (setting?.Enemy != null && type == null)
+            {
+                // ApplyForcedEnemy keeps the game's forced enemy when no installed enemy has the config's key.
+                setting = null;
+            }
+            if (setting == null)
+            {
+                type = level.specialEnemyRarity?.overrideEnemy;
+            }
+            var chance = setting?.Chance ?? level.specialEnemyRarity?.percentageChance ?? 0f;
+            return type == null ? null : ForcedEnemyEntry.Index(HoldsType(level, type), chance);
+        }
+
+        /// <summary>
+        /// The EnemyType the level's forced enemy is set to for the config's setting: the first inside entry's with that
+        /// key, else the installed one; null when the setting removes the forced enemy or no installed enemy has the key.
+        /// </summary>
+        private static EnemyType ForcedType(SelectableLevel level, ContentIndex index, ForcedEnemySetting setting) =>
+            setting.Enemy == null ? null : ListedType(level, index, setting.Enemy) ?? index.EnemyType(setting.Enemy);
+
+        /// <summary>The EnemyType of the first inside entry with this key: the object the forced enemy is set to.</summary>
+        private static EnemyType ListedType(SelectableLevel level, ContentIndex index, string key) =>
+            level.Enemies.FirstOrDefault(e => e?.enemyType != null && ContentKeys.Comparer.Equals(index.EnemyKey(e.enemyType), key))?.enemyType;
+
+        /// <summary>For each inside entry, whether it holds this very EnemyType, as the game compares them.</summary>
+        private static List<bool> HoldsType(SelectableLevel level, EnemyType type) =>
+            level.Enemies.Select(e => e != null && e.enemyType == type).ToList();
 
         /// <summary>
         /// Power and daily maximum are per enemy, with the overrides of the day's moon and weather. Written to every
