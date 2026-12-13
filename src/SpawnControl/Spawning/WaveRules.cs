@@ -70,12 +70,13 @@ namespace SpawnControl.Spawning
             {
                 foreach (var type in list.Where(e => e?.enemyType != null).Select(e => e.enemyType).Distinct())
                 {
+                    // A moon's pool window also applies to enemies the config does not name and to those DawnLib does not know (logged by name).
                     var key = index.EnemyKey(type);
                     var enemy = key != null ? config.Enemy(key) : null;
-                    var hours = enemy != null ? EnemyResolver.Hours(enemy, pool, moon, weather) : null;
+                    var hours = EnemyResolver.Hours(config, enemy, pool, moon, weather);
                     if (hours != null)
                     {
-                        Windows[(int)pool][type] = (hours, key);
+                        Windows[(int)pool][type] = (hours, key ?? type.enemyName);
                     }
                 }
             }
@@ -116,7 +117,7 @@ namespace SpawnControl.Spawning
         /// <summary>The pool's spawns since landing, against its max_per_day.</summary>
         public static PoolDayCounter DayCounter(Pool pool) => DayCounters[(int)pool];
 
-        /// <summary>The enemy's clock window in the pool and its key, or false when it may be drawn there at any time.</summary>
+        /// <summary>The enemy's clock window in the pool and its key (its name when it has none), or false when it may be drawn there at any time.</summary>
         public static bool TryGetWindow(Pool pool, EnemyType type, out TimeWindow window, out string key)
         {
             if (type != null && Windows[(int)pool].TryGetValue(type, out var found))

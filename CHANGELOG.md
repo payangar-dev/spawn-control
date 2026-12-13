@@ -10,6 +10,7 @@ Initial release.
 - Per moon and weather: a `weathers` block overrides the moon's wave interval, forced enemy and pool settings, field by field, on the days the moon has that weather. Interiors do not depend on the weather.
 - Per enemy: power, daily maximum, clock window, with overrides per weather or per moon and weather, and placement in another pool with StarlancerAIFix.
 - Per enemy and pool: a clock window of its own (`hours`, `null` for any time), with overrides per weather or per moon and weather, winning over the enemy's hours. The same enemy can be night-only outside and drawn at any time inside.
+- Per moon and pool: a clock window (`hours`, `null` for any time) for every enemy drawn from that pool on that moon, per weather through the moon's `weathers` block. An enemy's own pool window wins over it, and it wins over the enemy's own hours.
 - Old Birds and other enemies with a nest in the inside pool, with StarlancerAIFix: dormant nests placed inside at landing from the inside pool's settings, woken by inside spawns only, no flight inside, woken by the apparatus like the outside ones.
 - Game lists edited in place, never reordered; every game value restored at the end of the day.
 - Discovery file (`spawn-control.discovery.json`) listing the keys and values of everything installed.

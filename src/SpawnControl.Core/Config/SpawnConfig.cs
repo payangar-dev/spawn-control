@@ -71,6 +71,12 @@ namespace SpawnControl.Core
 
         /// <summary>When true, only the enemies the config gives a weight on this moon can spawn in this pool. Null keeps false, or the moon's value in a weather block.</summary>
         public bool? Exclusive { get; internal set; }
+
+        /// <summary>
+        /// Clock window of every enemy drawn from this pool on the moon. Null: not set here (the moon's value in a
+        /// weather block, else no pool window). See <see cref="EnemyResolver.Hours(SpawnConfig, EnemyConfig?, Pool, string, string?)"/>.
+        /// </summary>
+        public HoursSetting? Hours { get; internal set; }
     }
 
     public readonly struct PerWave
@@ -169,12 +175,12 @@ namespace SpawnControl.Core
 
         /// <summary>
         /// Weather key or "moon|weather" key to the clock window of the enemy in this pool on that day. See
-        /// <see cref="EnemyResolver.Hours(EnemyConfig, Pool, string, string?)"/>.
+        /// <see cref="EnemyResolver.Hours(SpawnConfig, EnemyConfig?, Pool, string, string?)"/>.
         /// </summary>
         public IReadOnlyDictionary<string, HoursSetting> HoursOverrides { get; internal set; } = new Dictionary<string, HoursSetting>(ContentKeys.Comparer);
     }
 
-    /// <summary>"hours" as written in an enemy's pool block: a clock window, or null for none (any time).</summary>
+    /// <summary>"hours" as written in a pool block (an enemy's or a moon's): a clock window, or null for none (any time).</summary>
     public sealed class HoursSetting
     {
         /// <summary>The setting written as null: no window, even when the enemy has hours of its own.</summary>

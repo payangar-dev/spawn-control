@@ -24,6 +24,7 @@ Per moon:
 - the time between two waves, in game hours;
 - the moon's forced enemy (the game's `specialEnemyRarity`), changed or removed;
 - `exclusive` pools, where only the enemies the config names can spawn;
+- the hours of the clock each pool opens at, for every enemy drawn from it (an outside pool open at night only, for example);
 - all of the above except interiors again for a given weather (`weathers`), so Titan can run another budget, rhythm or exclusive pool during an eclipse. The weather is the one decided before landing, the same for every player.
 
 Per enemy:

@@ -234,7 +234,7 @@ namespace SpawnControl.Core
                             moon.ForcedEnemy = ReadForcedEnemy(value);
                             break;
                         case "pools":
-                            moon.Pools = ReadPools(value, ReadPoolSettings);
+                            moon.Pools = ReadPools(value, (pool, poolObj) => ReadPoolSettings(pool, poolObj, weatherBlock));
                             break;
                         default:
                             UnknownKey(property);
@@ -302,7 +302,8 @@ namespace SpawnControl.Core
                 return enemy != null && chance != null ? new ForcedEnemySetting(enemy, (float)chance.Value) : null;
             }
 
-            private PoolSettings ReadPoolSettings(Pool pool, JObject obj)
+            /// <param name="weatherBlock">Whether the pool is in a moon's weather block, for the message on "overrides".</param>
+            private PoolSettings ReadPoolSettings(Pool pool, JObject obj, bool weatherBlock)
             {
                 var settings = new PoolSettings();
                 foreach (var property in obj.Properties())
@@ -331,6 +332,15 @@ namespace SpawnControl.Core
                             {
                                 Error(value, "\"exclusive\" must be true or false.");
                             }
+                            break;
+                        case "hours":
+                            settings.Hours = ReadPoolHours(value);
+                            break;
+                        case "overrides" when weatherBlock:
+                            Error(value, "a moon's pool takes no \"overrides\": in a weather block, write \"hours\" in the pool itself, it already applies to this weather only.");
+                            break;
+                        case "overrides":
+                            Error(value, $"a moon's pool takes no \"overrides\": set the hours of one weather in the moon's \"weathers\" block, as \"weathers\": {{ \"<weather>\": {{ \"pools\": {{ \"{pool.JsonName()}\": {{ \"hours\": ... }} }} }} }}.");
                             break;
                         default:
                             UnknownKey(property);
@@ -459,7 +469,7 @@ namespace SpawnControl.Core
                 return result;
             }
 
-            /// <summary>"hours" of an enemy's pool block or pool override: a window, or null for any time.</summary>
+            /// <summary>"hours" of an enemy's pool block or pool override, or of a moon's pool: a window, or null for any time.</summary>
             private HoursSetting? ReadPoolHours(JToken token)
             {
                 if (token.Type == JTokenType.Null)

@@ -13,6 +13,10 @@ namespace SpawnControl.Core.Tests
 
         private static int? StartMinute(TimeWindow? window) => window?.Start.MinuteOfDay;
 
+        /// <summary>The enemy's window in a pool, on a config whose moons set no pool hours.</summary>
+        private static TimeWindow? Hours(EnemyConfig enemy, Pool pool, string moon, string? weather) =>
+            EnemyResolver.Hours(SpawnConfig.Neutral, enemy, pool, moon, weather);
+
         private static EnemyConfig Enemy(string members) =>
             TestConfigs.Valid($$"""
                 "enemies": { "a:e": { {{members}} } }
@@ -115,20 +119,20 @@ namespace SpawnControl.Core.Tests
         [Fact]
         public void Pool_moon_weather_wins_then_pool_weather_then_pool_hours()
         {
-            Assert.Equal(17 * 60, StartMinute(EnemyResolver.Hours(AllLayers, Pool.Outside, Titan, Eclipsed)));
-            Assert.Equal(16 * 60, StartMinute(EnemyResolver.Hours(AllLayers, Pool.Outside, Rend, Eclipsed)));
-            Assert.Equal(15 * 60, StartMinute(EnemyResolver.Hours(AllLayers, Pool.Outside, Titan, Blizzard)));
-            Assert.Equal(15 * 60, StartMinute(EnemyResolver.Hours(AllLayers, Pool.Outside, Titan, null)));
+            Assert.Equal(17 * 60, StartMinute(Hours(AllLayers, Pool.Outside, Titan, Eclipsed)));
+            Assert.Equal(16 * 60, StartMinute(Hours(AllLayers, Pool.Outside, Rend, Eclipsed)));
+            Assert.Equal(15 * 60, StartMinute(Hours(AllLayers, Pool.Outside, Titan, Blizzard)));
+            Assert.Equal(15 * 60, StartMinute(Hours(AllLayers, Pool.Outside, Titan, null)));
         }
 
         [Fact]
         public void Without_pool_hours_the_enemy_chain_applies()
         {
             // The inside pool has no rule at all: the enemy's moon|weather, then weather, then base hours.
-            Assert.Equal(14 * 60, StartMinute(EnemyResolver.Hours(AllLayers, Pool.Inside, Titan, Eclipsed)));
-            Assert.Equal(13 * 60, StartMinute(EnemyResolver.Hours(AllLayers, Pool.Inside, Rend, Eclipsed)));
-            Assert.Equal(12 * 60, StartMinute(EnemyResolver.Hours(AllLayers, Pool.Inside, Titan, Clear)));
-            Assert.Equal(12 * 60, StartMinute(EnemyResolver.Hours(AllLayers, Pool.Inside, Titan, null)));
+            Assert.Equal(14 * 60, StartMinute(Hours(AllLayers, Pool.Inside, Titan, Eclipsed)));
+            Assert.Equal(13 * 60, StartMinute(Hours(AllLayers, Pool.Inside, Rend, Eclipsed)));
+            Assert.Equal(12 * 60, StartMinute(Hours(AllLayers, Pool.Inside, Titan, Clear)));
+            Assert.Equal(12 * 60, StartMinute(Hours(AllLayers, Pool.Inside, Titan, null)));
         }
 
         [Fact]
@@ -138,9 +142,9 @@ namespace SpawnControl.Core.Tests
                 "overrides": { "{{Titan}}|{{Eclipsed}}": { "hours": ["14:00", "24:00"] } },
                 "outside": { "overrides": { "{{Eclipsed}}": { "hours": ["16:00", "24:00"] } } }
                 """);
-            Assert.Equal(16 * 60, StartMinute(EnemyResolver.Hours(enemy, Pool.Outside, Titan, Eclipsed)));
+            Assert.Equal(16 * 60, StartMinute(Hours(enemy, Pool.Outside, Titan, Eclipsed)));
             // Another weather: the pool says nothing, the enemy has no window on it.
-            Assert.Null(EnemyResolver.Hours(enemy, Pool.Outside, Titan, Blizzard));
+            Assert.Null(Hours(enemy, Pool.Outside, Titan, Blizzard));
         }
 
         [Fact]
@@ -150,7 +154,7 @@ namespace SpawnControl.Core.Tests
                 "overrides": { "{{Titan}}|{{Eclipsed}}": { "hours": ["14:00", "24:00"] } },
                 "outside": { "hours": ["15:00", "24:00"] }
                 """);
-            Assert.Equal(15 * 60, StartMinute(EnemyResolver.Hours(enemy, Pool.Outside, Titan, Eclipsed)));
+            Assert.Equal(15 * 60, StartMinute(Hours(enemy, Pool.Outside, Titan, Eclipsed)));
         }
 
         [Fact]
@@ -161,8 +165,8 @@ namespace SpawnControl.Core.Tests
                 "overrides": { "{{Eclipsed}}": { "hours": ["13:00", "24:00"] } },
                 "outside": { "hours": null }
                 """);
-            Assert.Null(EnemyResolver.Hours(enemy, Pool.Outside, Titan, Eclipsed));
-            Assert.Null(EnemyResolver.Hours(enemy, Pool.Outside, Titan, null));
+            Assert.Null(Hours(enemy, Pool.Outside, Titan, Eclipsed));
+            Assert.Null(Hours(enemy, Pool.Outside, Titan, null));
         }
 
         [Fact]
@@ -179,10 +183,10 @@ namespace SpawnControl.Core.Tests
                   "overrides": { "{{Eclipsed}}": { "hours": ["16:00", "24:00"] } }
                 }
                 """);
-            Assert.Null(EnemyResolver.Hours(enemy, Pool.Outside, Titan, Eclipsed));
-            Assert.Equal(15 * 60, StartMinute(EnemyResolver.Hours(enemy, Pool.Outside, Rend, Eclipsed)));
-            Assert.Equal(16 * 60, StartMinute(EnemyResolver.Hours(enemy, Pool.Inside, Titan, Eclipsed)));
-            Assert.Null(EnemyResolver.Hours(enemy, Pool.Inside, Titan, Clear));
+            Assert.Null(Hours(enemy, Pool.Outside, Titan, Eclipsed));
+            Assert.Equal(15 * 60, StartMinute(Hours(enemy, Pool.Outside, Rend, Eclipsed)));
+            Assert.Equal(16 * 60, StartMinute(Hours(enemy, Pool.Inside, Titan, Eclipsed)));
+            Assert.Null(Hours(enemy, Pool.Inside, Titan, Clear));
         }
 
         [Fact]
@@ -191,7 +195,7 @@ namespace SpawnControl.Core.Tests
             var enemy = Enemy($$"""
                 "outside": { "overrides": { "{{Eclipsed}}": { "hours": ["16:00", "24:00"] } } }
                 """);
-            Assert.Null(EnemyResolver.Hours(enemy, Pool.Outside, Titan, null));
+            Assert.Null(Hours(enemy, Pool.Outside, Titan, null));
         }
 
         // One window per pool.
@@ -199,7 +203,7 @@ namespace SpawnControl.Core.Tests
         [Fact]
         public void The_same_enemy_has_its_own_window_in_each_pool()
         {
-            // The Titan example of docs/CONFIG.md: night-only dogs outside, weather-dependent, any time inside.
+            // Night-only dogs outside, weather-dependent, any time inside.
             var dog = Enemy($$"""
                 "inside": { "moons": { "{{Titan}}": 10 } },
                 "outside": {
@@ -211,12 +215,12 @@ namespace SpawnControl.Core.Tests
                   }
                 }
                 """);
-            Assert.Equal(22 * 60, StartMinute(EnemyResolver.Hours(dog, Pool.Outside, Titan, Clear)));
-            Assert.Equal(18 * 60, StartMinute(EnemyResolver.Hours(dog, Pool.Outside, Titan, Blizzard)));
-            Assert.Equal(16 * 60, StartMinute(EnemyResolver.Hours(dog, Pool.Outside, Titan, Eclipsed)));
+            Assert.Equal(22 * 60, StartMinute(Hours(dog, Pool.Outside, Titan, Clear)));
+            Assert.Equal(18 * 60, StartMinute(Hours(dog, Pool.Outside, Titan, Blizzard)));
+            Assert.Equal(16 * 60, StartMinute(Hours(dog, Pool.Outside, Titan, Eclipsed)));
             foreach (var weather in new[] { Clear, Blizzard, Eclipsed })
             {
-                Assert.Null(EnemyResolver.Hours(dog, Pool.Inside, Titan, weather));
+                Assert.Null(Hours(dog, Pool.Inside, Titan, weather));
             }
         }
 
@@ -228,10 +232,10 @@ namespace SpawnControl.Core.Tests
                 "outside": { "hours": ["22:00", "06:00"] },
                 "daytime": { "hours": null }
                 """);
-            Assert.Equal(22 * 60, StartMinute(EnemyResolver.Hours(enemy, Pool.Outside, Titan, Clear)));
-            Assert.Null(EnemyResolver.Hours(enemy, Pool.Daytime, Titan, Clear));
-            Assert.Equal(18 * 60, StartMinute(EnemyResolver.Hours(enemy, Pool.Inside, Titan, Clear)));
-            Assert.Equal(18 * 60, StartMinute(EnemyResolver.Hours(enemy, Pool.Weeds, Titan, Clear)));
+            Assert.Equal(22 * 60, StartMinute(Hours(enemy, Pool.Outside, Titan, Clear)));
+            Assert.Null(Hours(enemy, Pool.Daytime, Titan, Clear));
+            Assert.Equal(18 * 60, StartMinute(Hours(enemy, Pool.Inside, Titan, Clear)));
+            Assert.Equal(18 * 60, StartMinute(Hours(enemy, Pool.Weeds, Titan, Clear)));
         }
 
         // Hours alone weigh nothing.

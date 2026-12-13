@@ -25,15 +25,21 @@ namespace SpawnControl.Core
         }
 
         /// <summary>
-        /// Clock window of the enemy in <paramref name="pool"/>: the pool's chain first ("moon|weather" override, weather
-        /// override, the pool's hours), where an explicit null means any time; only when the pool sets nothing, the
-        /// enemy's chain (<see cref="Hours(EnemyConfig, string, string?)"/>). Null: any time.
+        /// Clock window of an enemy drawn from <paramref name="pool"/> on <paramref name="moon"/>, the first chain that
+        /// sets a value winning, where an explicit null means any time: the enemy's pool block ("moon|weather" override,
+        /// weather override, the block's hours), then the moon's pool (<see cref="MoonResolver.Hours"/>), then the
+        /// enemy's own chain (<see cref="Hours(EnemyConfig, string, string?)"/>). Null: any time.
         /// </summary>
-        public static TimeWindow? Hours(EnemyConfig enemy, Pool pool, string moon, string? weather)
+        /// <param name="enemy">The enemy's settings, or null when the config does not name it: only the moon's pool applies.</param>
+        public static TimeWindow? Hours(SpawnConfig config, EnemyConfig? enemy, Pool pool, string moon, string? weather)
         {
-            var rule = enemy.Pool(pool);
-            var poolHours = rule == null ? null : PoolHours(rule, moon, weather);
-            return poolHours != null ? poolHours.Window : Hours(enemy, moon, weather);
+            var rule = enemy?.Pool(pool);
+            var poolHours = (rule == null ? null : PoolHours(rule, moon, weather)) ?? MoonResolver.Hours(config, moon, weather, pool);
+            if (poolHours != null)
+            {
+                return poolHours.Window;
+            }
+            return enemy == null ? null : Hours(enemy, moon, weather);
         }
 
         private static HoursSetting? PoolHours(EnemyPoolRule rule, string moon, string? weather)

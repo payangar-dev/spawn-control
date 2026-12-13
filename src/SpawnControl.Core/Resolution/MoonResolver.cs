@@ -45,6 +45,13 @@ namespace SpawnControl.Core
         public static bool Exclusive(SpawnConfig config, string moon, string? weather, Pool pool) =>
             WeatherBlock(config, moon, weather)?.Pool(pool)?.Exclusive ?? config.Moon(moon)?.Pool(pool)?.Exclusive ?? false;
 
+        /// <summary>
+        /// The clock window of every enemy drawn from the pool on the moon: null when neither the weather block nor the
+        /// moon sets one, <see cref="HoursSetting.AnyTime"/> when the one that wins is written null.
+        /// </summary>
+        public static HoursSetting? Hours(SpawnConfig config, string moon, string? weather, Pool pool) =>
+            WeatherBlock(config, moon, weather)?.Pool(pool)?.Hours ?? config.Moon(moon)?.Pool(pool)?.Hours;
+
         /// <summary>Whole game hours between two spawn waves on the moon, or null to keep the game's.</summary>
         public static int? WaveIntervalHours(SpawnConfig config, string moon, string? weather) =>
             WeatherBlock(config, moon, weather)?.WaveIntervalHours ?? config.Moon(moon)?.WaveIntervalHours;

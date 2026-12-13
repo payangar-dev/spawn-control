@@ -74,6 +74,7 @@ Each pool accepts:
 | `per_wave` | `[min, max]` spawn draws per wave, each from 0 to 20 (the game's own ceiling). One draw can bring a group for enemies that spawn in groups, including the extra vents SpawnCycleFixes fills for a group: the group counts as one draw. `min` is a number of attempts: free vents, the power budget and eligible enemies still bound it, and a wave still ends at the first draw that finds nothing to spawn. When the game raises its own minimum (eclipse, apparatus pulled, end of quota), the larger of the two applies; `max` still caps the wave. The game has no minimum for `daytime`: the missing draws are made right after its own. The outside `min` also counts when the game places the Old Bird nests at landing (with SpawnCycleFixes on an eclipsed day, the eclipse's minimum is used there instead), and the inside `min` and `max` when the mod places the inside nests (see [Old Birds inside](#old-birds-inside)). Not available for `weeds`. |
 | `max_per_day` | Spawns of the pool in the day, whole number from 0 to 10000, counted in enemies: each member of a group counts. Once the pool reaches it, its draws are refused until the end of the day; the draw that reaches it can still bring its whole group and go past it. Inside, an enemy counts when the game gives it a vent, as the game counts its own daily maximums, so a vent still closed at the end of the day counts too, and enemies an enemy spawns by itself (a swarm leaving one vent) do not count. Available for every pool, `weeds` included. The count starts again at each landing. The Old Bird nests the game places outside at landing do not take it into account; the inside nests do. |
 | `exclusive` | `true`: only the enemies this file weights on the moon can spawn in the pool; every other enemy of the game's list drops to 0. Default `false`: enemies this file does not mention keep the game's weight. |
+| `hours` | Clock window of every enemy drawn from the pool on the moon, with the same values as an enemy's `hours`, or `null` for any time. It wins over the enemies' own hours; an enemy's block for the pool wins over it. For one weather, set it in the moon's `weathers` block: a moon's pool takes no `overrides`. See [Hours per pool](#hours-per-pool). |
 
 ### Settings by weather
 
@@ -89,7 +90,7 @@ Each pool accepts:
 }
 ```
 
-A moon's `weathers` maps a weather key to settings for the days the moon has that weather. A weather block takes `wave_interval_hours`, `forced_enemy` and `pools`, with the same values as on the moon. Each value replaces the moon's own, field by field: the weather block's value, else the moon's, else the game's. A block that only sets `pools.outside.power` keeps the moon's `per_wave`, `max_per_day` and `exclusive` for that pool and everything else. To undo a moon setting on a weather, write it in the block: `"forced_enemy": null` removes the forced enemy, `"exclusive": false` opens the pool.
+A moon's `weathers` maps a weather key to settings for the days the moon has that weather. A weather block takes `wave_interval_hours`, `forced_enemy` and `pools`, with the same values as on the moon. Each value replaces the moon's own, field by field: the weather block's value, else the moon's, else the game's. A block that only sets `pools.outside.power` keeps the moon's `per_wave`, `max_per_day` and `exclusive` for that pool and everything else. To undo a moon setting on a weather, write it in the block: `"forced_enemy": null` removes the forced enemy, `"exclusive": false` opens the pool, `"hours": null` lets the pool's enemies spawn at any time.
 
 `interiors` is refused in a weather block: the interior does not depend on the weather.
 
@@ -122,7 +123,7 @@ The weather is the day's weather, decided in orbit before the lever is pulled an
 |---|---|
 | `power` | Power the enemy costs, from 0 to 10000 (decimals allowed). |
 | `max_per_day` | How many can spawn in a day, whole number from 0 to 10000. |
-| `hours` | `["HH:MM", "HH:MM"]`, 24-hour clock as the game shows it. The enemy is not drawn outside this window. The start is included, the end excluded. The window runs forward on the clock from the start to the end, across midnight when the end comes first, and the day starts at 06:00: `["22:00", "02:00"]` runs across midnight, `["18:00", "06:00"]` runs from 18:00 to the end of the day, `["18:00", "10:00"]` allows 06:00 to 10:00 and 18:00 onward. The window follows mods that change the length or number of hours. Inside enemies are checked at the time their vent opens, outside ones when their wave is drawn. An enemy rush still brings its enemy outside its hours, as it does when its weight is 0. Daytime enemies still leave at the game's time whatever their window. A pool block can set its own window, see [Hours per pool](#hours-per-pool). |
+| `hours` | `["HH:MM", "HH:MM"]`, 24-hour clock as the game shows it. The enemy is not drawn outside this window. The start is included, the end excluded. The window runs forward on the clock from the start to the end, across midnight when the end comes first, and the day starts at 06:00: `["22:00", "02:00"]` runs across midnight, `["18:00", "06:00"]` runs from 18:00 to the end of the day, `["18:00", "10:00"]` allows 06:00 to 10:00 and 18:00 onward. The window follows mods that change the length or number of hours. Inside enemies are checked at the time their vent opens, outside ones when their wave is drawn. An enemy rush still brings its enemy outside its hours, as it does when its weight is 0. Daytime enemies still leave at the game's time whatever their window. The enemy's block for a pool, or the moon's pool, can set another window, see [Hours per pool](#hours-per-pool). |
 | `inside`, `outside`, `daytime`, `weeds` | Weight rules and hours of the enemy in that pool, see below. |
 | `overrides` | `power`, `max_per_day` and `hours` for one weather, or for one moon on one weather, see below. |
 
@@ -139,7 +140,7 @@ The weather is the day's weather, decided in orbit before the lever is pulled an
 }
 ```
 
-An override is keyed by a weather (`"weather"`) or by a moon on a weather (`"moon|weather"`), and takes `power`, `max_per_day` and `hours` with the same values as on the enemy. Each value is resolved on its own: the `"moon|weather"` override, else the `"weather"` override, else the enemy's own value, else the game's. In the example, on Titan during an eclipse the dog's maximum is 10 and its hours come from the eclipse override; on another eclipsed moon its maximum is 6; on any other day it is 2. An override can replace the hours but not remove them; a pool block can (see [Hours per pool](#hours-per-pool)). Like the rest of the config, overrides follow the weather at landing.
+An override is keyed by a weather (`"weather"`) or by a moon on a weather (`"moon|weather"`), and takes `power`, `max_per_day` and `hours` with the same values as on the enemy. Each value is resolved on its own: the `"moon|weather"` override, else the `"weather"` override, else the enemy's own value, else the game's. In the example, on Titan during an eclipse the dog's maximum is 10 and its hours come from the eclipse override; on another eclipsed moon its maximum is 6; on any other day it is 2. An override can replace the hours but not remove them; a pool block, the enemy's or the moon's, can (see [Hours per pool](#hours-per-pool)). Like the rest of the config, overrides follow the weather at landing.
 
 ### Weight rules
 
@@ -182,15 +183,18 @@ The game's lists are edited in place and never reordered: a removed enemy stays 
 }
 ```
 
-A pool block takes `hours`, with the same values as the enemy's, and `overrides` keyed by a weather or by a moon on a weather, which take `hours` only (`power` and `max_per_day` stay in the enemy's own `overrides`). In a pool block, `"hours": null` means any time, even when the enemy has hours of its own. Setting only hours in a pool block changes no weight and adds the enemy to no pool.
+An enemy's pool block takes `hours`, with the same values as the enemy's, and `overrides` keyed by a weather or by a moon on a weather, which take `hours` only (`power` and `max_per_day` stay in the enemy's own `overrides`). A moon's pool takes `hours` too (see [Moons](#moons)), for every enemy drawn from that pool on that moon, the ones this file does not mention included; for one weather, it goes in the pool of the moon's weather block, resolved like the pool's other settings. In a pool block, `"hours": null` means any time, even when the enemy has hours of its own. Setting only hours in a pool block changes no weight and adds the enemy to no pool.
 
-The window of an enemy in a pool is resolved in this order, the first value found winning, `null` included:
+The window of an enemy drawn from a pool on a moon is the first value found in this order, `null` included:
 
-1. the pool's `"moon|weather"` override, then its `"weather"` override, then the pool's `hours`;
-2. only when the pool sets none of them: the enemy's `"moon|weather"` override, then its `"weather"` override, then the enemy's `hours`;
-3. otherwise, any time.
+| Step | Where | Looked up in order |
+|---|---|---|
+| 1 | The enemy's block for the pool | its `"moon\|weather"` override, its `"weather"` override, its `hours` |
+| 2 | The moon's pool | `hours` in the pool of the moon's block for the day's weather, then `hours` in the moon's pool |
+| 3 | The enemy | its `"moon\|weather"` override, its `"weather"` override, its `hours` |
+| 4 | Nothing found | any time |
 
-Any value set in the pool wins over every value set on the enemy. In the example, the dogs outside spawn from 22:00 on most days, from 16:00 (and before 08:00) on an eclipsed day, at any time on Titan during an eclipse; inside they spawn at any time; in the other pools they keep the enemy's 18:00 to 24:00. Like the rest of the config, this follows the weather at landing, and the window is checked for the pool of the draw: when its vent opens for the inside pool, when the wave is drawn for the pools outside.
+A value found at one step wins over every later step, so a `null` ends the search with "any time". In the example, the dogs outside spawn from 22:00 on most days, from 16:00 (and before 08:00) on an eclipsed day, at any time on Titan during an eclipse; inside they spawn at any time; in the other pools they keep the enemy's 18:00 to 24:00, unless the moon's pool sets a window. Like the rest of the config, this follows the weather at landing, and the window is checked for the pool of the draw: when its vent opens for the inside pool, when the wave is drawn for the pools outside.
 
 ### Old Birds inside
 
@@ -215,7 +219,7 @@ What still differs from outside: the model is large and can show through low cei
 
 ## Example: Titan by weather
 
-Titan with a fixed outside pool: few dogs on a normal night, the Angler on half the pool's weight in a blizzard, more dogs and Masked outside during an eclipse. Outside, the dogs come out later on a normal night than in a blizzard or an eclipse; inside, they can spawn at any time.
+Titan with a fixed outside pool that only opens at night, earlier when the weather turns: few dogs on a normal night, the Angler on half the pool's weight in a blizzard, more dogs and Masked outside during an eclipse. Inside, the dogs can spawn at any time.
 
 ```json
 {
@@ -224,11 +228,17 @@ Titan with a fixed outside pool: few dogs on a normal night, the Angler on half 
   "moons": {
     "lethal_company:titan": {
       "pools": {
-        "outside": { "power": 10, "per_wave": [0, 2], "exclusive": true }
+        "outside": { "power": 10, "per_wave": [0, 2], "exclusive": true, "hours": ["22:00", "06:00"] }
       },
       "weathers": {
+        "weather_registry:snowfall": {
+          "pools": { "outside": { "hours": ["20:00", "06:00"] } }
+        },
+        "weather_registry:blizzard": {
+          "pools": { "outside": { "hours": ["18:00", "07:00"] } }
+        },
         "lethal_company:eclipsed": {
-          "pools": { "outside": { "power": 20, "per_wave": [1, 3], "max_per_day": 12 } }
+          "pools": { "outside": { "power": 20, "per_wave": [1, 3], "max_per_day": 12, "hours": ["16:00", "08:00"] } }
         }
       }
     }
@@ -240,12 +250,7 @@ Titan with a fixed outside pool: few dogs on a normal night, the Angler on half 
       "inside": { "moons": { "lethal_company:titan": 5 } },
       "outside": {
         "moons": { "lethal_company:titan": 10 },
-        "combos": { "lethal_company:titan|lethal_company:eclipsed": 40 },
-        "hours": ["22:00", "06:00"],
-        "overrides": {
-          "weather_registry:blizzard": { "hours": ["18:00", "07:00"] },
-          "lethal_company:eclipsed": { "hours": ["16:00", "08:00"] }
-        }
+        "combos": { "lethal_company:titan|lethal_company:eclipsed": 40 }
       },
       "overrides": {
         "lethal_company:titan|lethal_company:eclipsed": { "max_per_day": 8 }
@@ -265,6 +270,6 @@ Titan with a fixed outside pool: few dogs on a normal night, the Angler on half 
 - On a normal night the dogs weigh 10 against 40 for the giant and the leviathan.
 - In a blizzard the combo gives the Angler 50, as much as the three others together: half the pool's weight (the game's time curves still apply when it draws). On any other weather the Angler has no weight on Titan.
 - During an eclipse the combos give the dogs 40 and add the Masked; the weather block raises the outside budget and the draws per wave, and caps the pool at 12 enemies for the day; the override lets 8 dogs spawn that day.
-- The dogs' hours are set in their outside pool block, so they only apply to dogs drawn outside, on every moon where dogs spawn outside (the weights above are Titan's only). On a normal night they spawn from 22:00 to the end of the day. In a blizzard, from 18:00, and during an eclipse from 16:00. Since the day starts at 06:00, an end before the start also opens the morning: 06:00 to 07:00 in a blizzard, 06:00 to 08:00 during an eclipse.
-- The dogs also spawn inside on Titan, at any time: their inside block sets no hours and the enemy has none. Writing `"hours": null` in the inside block would keep it so even if hours were added to the enemy itself.
-- The Masked is an inside enemy, the dog an outside one: placing them in the other pool needs StarlancerAIFix. The Angler and the blizzard come from mods (`beacon_angler`, WeatherRegistry); the discovery file lists the keys installed in your profile.
+- The hours are set on Titan's outside pool, so they apply to every enemy drawn outside on Titan, and only on Titan. On a normal night the pool opens at 22:00 and runs to the end of the day; in a snowfall at 20:00, in a blizzard at 18:00, during an eclipse at 16:00. Each weather block only sets the pool's `hours` (and, for the eclipse, its other fields), so the budget and draws of the moon still apply on snowfall and blizzard days. Since the day starts at 06:00, an end after 06:00 also opens the early morning on purpose: 06:00 to 07:00 in a blizzard, 06:00 to 08:00 during an eclipse.
+- The dogs also spawn inside on Titan, at any time: Titan's inside pool sets no hours, and neither does the dog. An enemy that needs its own window outside writes it in its `outside` block, which wins over the moon's pool (see [Hours per pool](#hours-per-pool)).
+- The Masked is an inside enemy, the dog an outside one: placing them in the other pool needs StarlancerAIFix. The Angler, the snowfall and the blizzard come from mods (`beacon_angler`, WeatherRegistry); the discovery file lists the keys installed in your profile.
