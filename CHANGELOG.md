@@ -1,8 +1,8 @@
 # Changelog
 
-## 1.0.0
+## 1.1.0
 
-Initial release.
+First public release. Version 1.0.0 was an internal test build, never published; 1.1.0 differs from it so that a player still on that build is refused by the host.
 
 - One JSON config (`spawn-control.json`) for enemy spawns and interiors on every moon, whatever registered the content. Without it, or with only its header, the game is left untouched.
 - Four pools: inside (weights per moon, interior and weather), outside, daytime and weeds (weights per moon and weather, modded weathers included), with `moon|weather` combos in every pool and `moon|interior` and `moon|interior|weather` combos inside.
