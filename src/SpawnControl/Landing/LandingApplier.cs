@@ -126,6 +126,34 @@ namespace SpawnControl.Landing
             ApplyEnemyValues(index, config, moon, weather, lists.Where(l => l.list != null).SelectMany(l => l.list));
             ShareDailyCounts(config, lists.Where(l => l.list != null).Select(l => l.list), index, after);
             StartWaves(config, index, moon, weather, lists.Where(l => l.list != null).SelectMany(l => l.list));
+            StartInsideNests(index, config, level, moon, crossPool);
+        }
+
+        /// <summary>
+        /// The nest enemies (EnemyAI.Start handles nests for enemies flagged outside that have a nest prefab) the config
+        /// gives an inside weight above 0 today: they get inside nests (see <see cref="InsideNests"/>). Every machine
+        /// computes the same set, from the same config and list. Enemies the config does not weigh inside keep the game's
+        /// behavior, and so does everything without StarlancerAIFix, which turns their AI to the inside.
+        /// </summary>
+        private static void StartInsideNests(ContentIndex index, SpawnConfig config, SelectableLevel level, string moon, bool crossPool)
+        {
+            var nestEnemies = level.Enemies
+                .Where(e => e?.enemyType != null && e.rarity > 0)
+                .Select(e => (key: index.EnemyKey(e.enemyType), type: ContentIndex.Canonical(e.enemyType)))
+                .Where(e => e.key != null && config.Enemy(e.key)?.Pool(Pool.Inside) != null && e.type.isOutsideEnemy && e.type.nestSpawnPrefab != null)
+                .ToList();
+            if (nestEnemies.Count == 0)
+            {
+                return;
+            }
+            var keys = string.Join(", ", nestEnemies.Select(e => e.key).Distinct().OrderBy(k => k, ContentKeys.Comparer));
+            if (!crossPool)
+            {
+                Log.Warning($"Inside pool on {moon}: {keys} need a nest and StarlancerAIFix to spawn inside; without it the game handles them as it would.");
+                return;
+            }
+            InsideNests.StartDay(nestEnemies.Select(e => e.type));
+            Log.Info($"Inside pool on {moon}: {keys} get inside nests today.");
         }
 
         /// <summary>
@@ -187,11 +215,13 @@ namespace SpawnControl.Landing
             if (endOfDay)
             {
                 WaveRules.EndDay();
+                InsideNests.EndDay();
                 landing = null;
             }
             else
             {
                 WaveRules.Clear();
+                InsideNests.Clear();
             }
             if (Undo.IsEmpty)
             {

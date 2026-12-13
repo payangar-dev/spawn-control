@@ -71,8 +71,8 @@ Each pool accepts:
 | Key | Value |
 |---|---|
 | `power` | Power budget of the pool for the day, whole number from 0 to 10000. For `weeds`, replaces the game's fixed budget of 4. |
-| `per_wave` | `[min, max]` spawn draws per wave, each from 0 to 20 (the game's own ceiling). One draw can bring a group for enemies that spawn in groups, including the extra vents SpawnCycleFixes fills for a group: the group counts as one draw. `min` is a number of attempts: free vents, the power budget and eligible enemies still bound it, and a wave still ends at the first draw that finds nothing to spawn. When the game raises its own minimum (eclipse, apparatus pulled, end of quota), the larger of the two applies; `max` still caps the wave. The game has no minimum for `daytime`: the missing draws are made right after its own. The outside `min` also counts when the game places the Old Bird nests at landing (with SpawnCycleFixes on an eclipsed day, the eclipse's minimum is used there instead). Not available for `weeds`. |
-| `max_per_day` | Spawns of the pool in the day, whole number from 0 to 10000, counted in enemies: each member of a group counts. Once the pool reaches it, its draws are refused until the end of the day; the draw that reaches it can still bring its whole group and go past it. Inside, an enemy counts when the game gives it a vent, as the game counts its own daily maximums, so a vent still closed at the end of the day counts too, and enemies an enemy spawns by itself (a swarm leaving one vent) do not count. Available for every pool, `weeds` included. The count starts again at each landing. The Old Bird nests placed at landing do not take it into account. |
+| `per_wave` | `[min, max]` spawn draws per wave, each from 0 to 20 (the game's own ceiling). One draw can bring a group for enemies that spawn in groups, including the extra vents SpawnCycleFixes fills for a group: the group counts as one draw. `min` is a number of attempts: free vents, the power budget and eligible enemies still bound it, and a wave still ends at the first draw that finds nothing to spawn. When the game raises its own minimum (eclipse, apparatus pulled, end of quota), the larger of the two applies; `max` still caps the wave. The game has no minimum for `daytime`: the missing draws are made right after its own. The outside `min` also counts when the game places the Old Bird nests at landing (with SpawnCycleFixes on an eclipsed day, the eclipse's minimum is used there instead), and the inside `min` and `max` when the mod places the inside nests (see [Old Birds inside](#old-birds-inside)). Not available for `weeds`. |
+| `max_per_day` | Spawns of the pool in the day, whole number from 0 to 10000, counted in enemies: each member of a group counts. Once the pool reaches it, its draws are refused until the end of the day; the draw that reaches it can still bring its whole group and go past it. Inside, an enemy counts when the game gives it a vent, as the game counts its own daily maximums, so a vent still closed at the end of the day counts too, and enemies an enemy spawns by itself (a swarm leaving one vent) do not count. Available for every pool, `weeds` included. The count starts again at each landing. The Old Bird nests the game places outside at landing do not take it into account; the inside nests do. |
 | `exclusive` | `true`: only the enemies this file weights on the moon can spawn in the pool; every other enemy of the game's list drops to 0. Default `false`: enemies this file does not mention keep the game's weight. |
 
 ### Settings by weather
@@ -160,9 +160,30 @@ The weight of an enemy in a pool, on a moon, with the day's interior and weather
 
 The game's own interior bonus (`increasedChanceInterior`) still applies on top when it draws.
 
-A weight above 0 for an enemy the game does not list in that pool adds it to the pool. Placing an enemy in a pool other than its own (an inside enemy outside, for example) requires StarlancerAIFix; without it the enemy is not added to that pool and the log says so. An enemy that spawns from mold (the Bush Wolf in vanilla) belongs to the `weeds` pool as well as its own. Enemies that need a nest (Old Birds) are only added to the `outside` pool. Neither rule touches an enemy the game already lists in the pool.
+A weight above 0 for an enemy the game does not list in that pool adds it to the pool. Placing an enemy in a pool other than its own (an inside enemy outside, for example) requires StarlancerAIFix; without it the enemy is not added to that pool and the log says so. An enemy that spawns from mold (the Bush Wolf in vanilla) belongs to the `weeds` pool as well as its own. Enemies that need a nest (Old Birds) can be added to the `outside` and `inside` pools, not to `daytime` or `weeds`, which have no nests. Neither rule touches an enemy the game already lists in the pool.
 
 The game's lists are edited in place and never reordered: a removed enemy stays at weight 0, an added one goes at the end.
+
+### Old Birds inside
+
+An enemy with a nest (the Old Bird, and modded ones built on it such as TrueBotalion's variants) is set in the `inside` pool like any other enemy: moon weights, interior and weather modifiers, combos, `max_per_day`, `hours`, `overrides`. With an inside weight above 0 it can spawn from the vents; without one, nothing changes. It needs StarlancerAIFix, which runs its AI on the inside nodes; without it the enemy is not added to the inside pool and the log says so.
+
+It behaves inside as it does outside:
+
+- **Nests at landing.** The host places dormant nests inside, as the game places the outside ones: the day's inside waves are played ahead once with the inside pool as the config makes it (weights, `power`, `per_wave`, `wave_interval_hours`, `max_per_day`, the moon's curves), and every predicted spawn of the enemy gets a nest. Each nest stands on the inside floor the enemy can walk, reachable from the main entrance, flat (not on stairs or a ramp), with room for the model and around it, away from entrances, doors, doorways, vents and the other nests, never in vent ducts. Placement depends only on the map seed and the interior. The log gives the number placed for each enemy, and why when some found no spot (a small interior may have none: the model is as large as outside).
+- **Waking.** An enemy drawn by an inside wave wakes at an inside nest, which it consumes; one spawned outside only ever uses outside nests. Once every inside nest of an enemy is promised, its inside draws go to other enemies. Pulling the apparatus wakes the dormant vanilla Old Birds inside too.
+- **No flight inside.** An Old Bird inside keeps walking: its flight goes straight through walls and floors.
+
+What still differs from outside: the model is large and can show through low ceilings and door frames; an Old Bird inside never leaves the building; its charge and missiles explode in corridors and it fires at the inside enemies StarlancerAIFix makes visible to it. The inside prediction does not play deaths, the forced enemy, clock windows or SpawnCycleFixes' wave times: like the game's own prediction, it can place nests no wave wakes. An enemy rush on a nest enemy (or a challenge moon's favored enemy) still draws it once its nests are gone, as it draws an enemy at weight 0, and that enemy is then removed as the game removes an Old Bird without a nest.
+
+```json
+"enemies": {
+  "lethal_company:radmech": {
+    "max_per_day": 2,
+    "inside": { "combos": { "lethal_company:titan|magicwesleysmod:grandarmoryflowbackup": 20 } }
+  }
+}
+```
 
 ## Example: Titan by weather
 

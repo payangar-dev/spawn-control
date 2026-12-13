@@ -12,14 +12,17 @@ namespace SpawnControl.Core
         /// <param name="spawnsFromWeeds">EnemyType.spawnFromWeeds: see <see cref="IsHome"/>.</param>
         public static string? RefusalReason(Pool pool, Pool home, bool needsNest, bool crossPoolSupported, bool spawnsFromWeeds = false)
         {
-            // The game only plans nests for the outside pool (RoundManager.PredictAllOutsideEnemies).
-            if (needsNest && pool != Pool.Outside)
+            // Nests are planned for the outside pool by the game (RoundManager.PredictAllOutsideEnemies) and for the
+            // inside pool by spawn-control; the daytime and weed waves have none.
+            if (needsNest && (pool == Pool.Daytime || pool == Pool.Weeds))
             {
-                return "it needs a nest, and the game only plans nests for the outside pool";
+                return "it needs a nest, and nests are only planned for the outside and inside pools";
             }
             if (!IsHome(pool, home, spawnsFromWeeds) && !crossPoolSupported)
             {
-                return $"it is a {home.JsonName()} enemy, and placing an enemy in another pool needs StarlancerAIFix";
+                return needsNest
+                    ? $"it is a {home.JsonName()} enemy that needs a nest, and placing it in another pool needs StarlancerAIFix"
+                    : $"it is a {home.JsonName()} enemy, and placing an enemy in another pool needs StarlancerAIFix";
             }
             return null;
         }

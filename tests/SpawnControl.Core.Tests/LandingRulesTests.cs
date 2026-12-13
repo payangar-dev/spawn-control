@@ -15,9 +15,12 @@ namespace SpawnControl.Core.Tests
         [InlineData(Pool.Outside, Pool.Inside, false, false, "needs StarlancerAIFix")]
         [InlineData(Pool.Daytime, Pool.Outside, false, false, "needs StarlancerAIFix")]
         [InlineData(Pool.Outside, Pool.Outside, true, false, null)]
-        [InlineData(Pool.Inside, Pool.Outside, true, true, "needs a nest")]
-        [InlineData(Pool.Daytime, Pool.Outside, true, true, "needs a nest")]
-        [InlineData(Pool.Weeds, Pool.Outside, true, true, "needs a nest")]
+        [InlineData(Pool.Inside, Pool.Outside, true, true, null)]
+        [InlineData(Pool.Inside, Pool.Outside, true, false, "needs a nest, and placing it in another pool needs StarlancerAIFix")]
+        [InlineData(Pool.Inside, Pool.Inside, true, false, null)]
+        [InlineData(Pool.Outside, Pool.Inside, true, true, null)]
+        [InlineData(Pool.Daytime, Pool.Outside, true, true, "nests are only planned for the outside and inside pools")]
+        [InlineData(Pool.Weeds, Pool.Outside, true, true, "nests are only planned for the outside and inside pools")]
         public void Placement_rules(Pool pool, Pool home, bool needsNest, bool starlancer, string? reason)
         {
             var result = PlacementRules.RefusalReason(pool, home, needsNest, starlancer);

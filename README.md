@@ -31,7 +31,7 @@ Per enemy:
 - its weight in each pool, per moon, adjusted per interior (inside) and per weather (`"=n"`, `"+n"`, `"x1.5"`), with `moon|weather` combos, and inside `moon|interior` and `moon|interior|weather` combos, that win over everything;
 - its power cost and its maximum spawns per day, overridable per weather or per moon and weather (`overrides`, hours included);
 - the hours of the clock it can spawn at (`["18:00", "24:00"]` for a night-only enemy); the window follows mods that change the length of hours;
-- a pool other than its own (an inside enemy outside, for example), with StarlancerAIFix installed.
+- a pool other than its own (an inside enemy outside, for example), with StarlancerAIFix installed. Old Birds and other enemies with a nest can go inside this way: the host places their dormant nests inside at landing, as the game does outside, and an inside spawn wakes at one of them.
 
 Lists are edited in place and never reordered: a removed enemy stays at weight 0 and an added one goes at the end, which keeps vent sounds right on clients and protects mods that pick enemies by index (Contracted, LethalCCTV, Phenomena). The game's own rules keep working on top: enemy rush, indoor fog, the interior bonus (`increasedChanceInterior`), diversity power, eclipse, apparatus and end-of-quota minimums, groups, Old Bird nests.
 
@@ -79,7 +79,7 @@ The host's config applies to the whole lobby: the host sends it when a player jo
 ## Dependencies
 
 - **BepInExPack** and **DawnLib** (required). DawnLib's registries give every installed enemy, interior, moon and weather its key.
-- **StarlancerAIFix** (optional): needed to place an enemy in a pool other than its own. It fixes the AI of an enemy out of its element and refunds its power to the pool it spawned in. Without it, such a placement is skipped and the log says so; an enemy the game already lists in a pool is not affected.
+- **StarlancerAIFix** (optional): needed to place an enemy in a pool other than its own, Old Birds inside included. It fixes the AI of an enemy out of its element and refunds its power to the pool it spawned in. Without it, such a placement is skipped and the log says so; an enemy the game already lists in a pool is not affected.
 - **LethalLevelLoader** (optional): when installed, it receives the config's interior table, so its logs and its terminal `simulate` command show the interiors the config allows. The interior is drawn from the config with or without it.
 - **WeatherRegistry** (optional): the discovery file then also lists WeatherRegistry's weathers by name, with the key to use. Weather rules work without it.
 
@@ -87,7 +87,7 @@ The host's config applies to the whole lobby: the host sends it when a player jo
 
 - **JLL** (used by many modded moons), **JKConfig**, Locker, Biodiversity and other mods write enemy power and maximums from their own configs. SpawnControl writes its values after theirs at landing, and logs any value another mod changes later in the day.
 - **BarberFixes** rewrites the Barber's maximum before every wave: set the Barber's maximum in its config, not in SpawnControl's.
-- **SpawnCycleFixes** changes when waves happen and adds an early wave of the outside pools, so a "wave" is not quite the same with or without it. Its extra vents for a group count as one draw. On an eclipsed day, its own minimum is used to predict Old Bird nests.
+- **SpawnCycleFixes** changes when waves happen and adds an early wave of the outside pools, so a "wave" is not quite the same with or without it. Its extra vents for a group count as one draw. On an eclipsed day, its own minimum is used to predict Old Bird nests. Its outside check for Old Birds without a nest also sees the inside nests, so once the outside nests are used up, an outside Old Bird can still be drawn and is then removed, as without SpawnCycleFixes.
 - **JPOG Genesis**: with `OutsideEnemies = Dinosaurs` (or `Both`), Genesis rewrites its outside and daytime lists after SpawnControl. Set it to `Vanilla` for the config to apply to Genesis's outside pools.
 - **LethalLevelLoader**: its `Enable Content Configuration` is not needed for a moon the config covers.
 - **Type05** places its sleeping bodies from the inside list: when the moon's inside pool gives it weight 0 (an `exclusive` pool that does not name it, for example), none are placed.
@@ -106,3 +106,4 @@ The host's config applies to the whole lobby: the host sends it when a player jo
 - Wave intervals are whole game hours.
 - Content that DawnLib does not register cannot be named in the config; the discovery file lists such enemies under `unresolved_enemies`.
 - Joining during a day (LateCompany) is not covered.
+- Old Birds inside: they never fly and never leave the building; the model can show through low ceilings; a small interior may have no spot large enough for a nest, and then none spawns inside (the log says so). The inside nests are predicted without deaths, the forced enemy or the hour windows, so some may never wake.

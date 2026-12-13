@@ -36,6 +36,9 @@ namespace SpawnControl.InGameHarness
         /// <summary>Real minutes after game start after which the harness gives up and quits.</summary>
         [JsonProperty("timeout_minutes")] public float TimeoutMinutes = 30f;
 
+        /// <summary>BepInEx GUIDs of the plugins the scenario needs (checked at start), or null.</summary>
+        [JsonProperty("require_plugins")] public List<string> RequirePlugins;
+
         /// <summary>No config: SpawnControl must leave every list, budget, interior table and wave untouched.</summary>
         [JsonProperty("neutral")] public bool Neutral;
 
@@ -88,6 +91,21 @@ namespace SpawnControl.InGameHarness
 
         /// <summary>Pool to its max_per_day: no draw of the pool may run once it spawned that many individuals today.</summary>
         [JsonProperty("pool_max_per_day")] public Dictionary<string, int> PoolMaxPerDay;
+
+        /// <summary>Nest enemies the config places in the inside pool: inside nests at landing, inside spawns use them.</summary>
+        [JsonProperty("inside_nests")] public InsideNestExpectations InsideNests;
+    }
+
+    internal sealed class InsideNestExpectations
+    {
+        /// <summary>Keys of the nest enemies weighted in the inside pool.</summary>
+        [JsonProperty("enemies")] public List<string> Enemies = new List<string>();
+
+        /// <summary>Fewest inside nests SpawnControl must place at each landing, all enemies together.</summary>
+        [JsonProperty("min_placed")] public int MinPlaced = 1;
+
+        /// <summary>Fewest of them that must spawn inside in a day.</summary>
+        [JsonProperty("min_inside_spawns")] public int MinInsideSpawns;
     }
 
     internal sealed class ForcedEnemy

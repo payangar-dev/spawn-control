@@ -1,0 +1,26 @@
+{
+  "name": "d-oldbirds-inside",
+  "moon": "lethal_company:titan",
+  "time_speed": 10,
+  "days": 1,
+  "day_timeout_minutes": 8,
+  "require_plugins": ["AudioKnight.StarlancerAIFix"],
+  "expect": {
+    "interiors": { "magicwesleysmod:grandarmoryflowbackup": 100 },
+    "power": { "inside": 30 },
+    "per_wave": { "inside": [2, 4] },
+    "weights": {
+      "inside": {
+        "lethal_company:radmech": 300,
+        "unknownsmod:lightning_vulture": 300,
+        "unknownsmod:radhawk": 300,
+        "unknownsmod:yield_bird": 300
+      }
+    },
+    "inside_nests": {
+      "enemies": ["lethal_company:radmech", "unknownsmod:lightning_vulture", "unknownsmod:radhawk", "unknownsmod:yield_bird"],
+      "min_placed": 1,
+      "min_inside_spawns": 1
+    }
+  }
+}

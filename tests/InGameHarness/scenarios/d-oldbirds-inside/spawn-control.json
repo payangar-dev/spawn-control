@@ -1,0 +1,18 @@
+{
+  "schema": "spawn-control",
+  "schema_version": 1,
+  "moons": {
+    "lethal_company:titan": {
+      "interiors": { "magicwesleysmod:grandarmoryflowbackup": 100 },
+      "pools": {
+        "inside": { "power": 30, "per_wave": [2, 4] }
+      }
+    }
+  },
+  "enemies": {
+    "lethal_company:radmech": { "inside": { "moons": { "lethal_company:titan": 300 } } },
+    "unknownsmod:lightning_vulture": { "inside": { "moons": { "lethal_company:titan": 300 } } },
+    "unknownsmod:radhawk": { "inside": { "moons": { "lethal_company:titan": 300 } } },
+    "unknownsmod:yield_bird": { "inside": { "moons": { "lethal_company:titan": 300 } } }
+  }
+}

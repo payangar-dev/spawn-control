@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
 
 namespace SpawnControl.InGameHarness
 {
@@ -113,6 +115,12 @@ namespace SpawnControl.InGameHarness
                 PoolSpawns[i] = 0;
                 DrawStart[i] = -1;
             }
+            nodes = null;
+            outsideNestsBefore = 0;
+            nestsAtStart = null;
+            InsideBirds.Clear();
+            insideBirdSpawns = 0;
+            searchesEndedInside = 0;
         }
 
         // Landing: lists, budgets, forced enemy (RoundManager.RefreshEnemiesList, every machine).
@@ -669,12 +677,184 @@ namespace SpawnControl.InGameHarness
                 Report.Info($"{Day}: {max.Key} pool spawned {PoolSpawns[Array.IndexOf(PoolNames, max.Key)]} individual(s) today, max per day {max.Value}.");
             }
             Report.Info($"{Day}: spawns: {Report.Join(Spawns.OrderBy(s => s.Key).Select(s => $"{s.Key} x{s.Value}"))}.");
+            if (Scenario.Expect.InsideNests is InsideNestExpectations nests)
+            {
+                Report.Check(insideBirdSpawns >= nests.MinInsideSpawns, $"{Day}: {insideBirdSpawns} nest enemy(ies) spawned inside, at least {nests.MinInsideSpawns}");
+                Report.Info($"{Day}: inside nest enemies ended {searchesEndedInside} search(es) inside, none took off.");
+            }
             Report.FlushTallies(Day);
         });
 
         [HarmonyPatch(typeof(StartOfRound), "SetShipReadyToLand")]
         [HarmonyPostfix]
         private static void AfterShipReady() => ShipReady = true;
+
+        // Inside nests (host): placed at landing after the outside ones, used by inside spawns only, no flight inside.
+
+        private static (Vector3[] inside, Vector3[] outside)? nodes;
+
+        private static int outsideNestsBefore;
+
+        /// <summary>Nests of the starting enemy's type on each side, and its side, when its Start began.</summary>
+        private static (int inside, int outside, bool spawnedInside)? nestsAtStart;
+
+        /// <summary>Nest enemies alive inside, by key.</summary>
+        private static readonly Dictionary<EnemyAI, string> InsideBirds = new Dictionary<EnemyAI, string>();
+
+        private static int insideBirdSpawns;
+
+        private static int searchesEndedInside;
+
+        private static bool IsNestEnemy(EnemyType type) =>
+            type != null && Scenario.Expect.InsideNests != null && Scenario.Expect.InsideNests.Enemies.Contains(Keys.Enemy(type), Keys.Comparer);
+
+        /// <summary>Closer to an inside AI node than to an outside one, the test StarlancerAIFix uses.</summary>
+        private static bool IsInside(Vector3 position)
+        {
+            if (nodes == null || nodes.Value.inside.Length == 0)
+            {
+                nodes = (GameObject.FindGameObjectsWithTag("AINode").Select(n => n.transform.position).ToArray(),
+                    GameObject.FindGameObjectsWithTag("OutsideAINode").Select(n => n.transform.position).ToArray());
+            }
+            float Closest(Vector3[] points) => points.Length == 0 ? float.PositiveInfinity : points.Min(p => (p - position).sqrMagnitude);
+            return Closest(nodes.Value.inside) < Closest(nodes.Value.outside);
+        }
+
+        private static List<EnemyAINestSpawnObject> Nests(RoundManager roundManager, Func<EnemyType, bool> type, bool inside) =>
+            roundManager.enemyNestSpawnObjects.Where(n => n != null && type(n.enemyType) && IsInside(n.transform.position) == inside).ToList();
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PredictAllOutsideEnemies))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeInsideNests(RoundManager __instance) => Guard("inside nests", () =>
+        {
+            if (Scenario.Expect.InsideNests != null && IsServer)
+            {
+                outsideNestsBefore = Nests(__instance, _ => true, inside: false).Count;
+            }
+        });
+
+        [HarmonyPatch(typeof(RoundManager), nameof(RoundManager.PredictAllOutsideEnemies))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterInsideNests(RoundManager __instance) => Guard("inside nests", () =>
+        {
+            var expected = Scenario.Expect.InsideNests;
+            if (expected == null || !IsServer)
+            {
+                return;
+            }
+            var inside = Nests(__instance, IsNestEnemy, inside: true);
+            var outside = Nests(__instance, _ => true, inside: false).Count;
+            Report.Info($"{Day}: inside nests: {Report.Join(inside.Select(n => $"{Keys.Enemy(n.enemyType)} at {n.transform.position}"))}; outside nests: {outside}.");
+            Report.Check(inside.Count >= expected.MinPlaced, $"{Day}: {inside.Count} inside nest(s) placed at landing, at least {expected.MinPlaced}");
+            var offMesh = inside.Where(n => !NavMesh.SamplePosition(n.transform.position, out _, 1f, NavMesh.AllAreas)).Select(n => n.transform.position).ToList();
+            Report.Check(offMesh.Count == 0, $"{Day}: every inside nest stands on the inside navmesh", Report.Join(offMesh));
+            Report.Check(outside == outsideNestsBefore, $"{Day}: the outside nests are left as the game placed them ({outsideNestsBefore})", $"now {outside}");
+            var wrongTypes = Nests(__instance, t => !IsNestEnemy(t), inside: true).Select(n => Keys.Enemy(n.enemyType)).ToList();
+            Report.Check(wrongTypes.Count == 0, $"{Day}: inside nests belong to the scenario's nest enemies only", Report.Join(wrongTypes));
+        });
+
+        /// <summary>Before SpawnControl shows the enemy only the nests of its side.</summary>
+        [HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start))]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        [HarmonyBefore(SpawnControlId)]
+        private static void BeforeNestEnemyStart(EnemyAI __instance) => Guard("nest enemy start", () =>
+        {
+            nestsAtStart = null;
+            if (!IsServer || !IsNestEnemy(__instance.enemyType) || RoundManager.Instance == null)
+            {
+                return;
+            }
+            var type = __instance.enemyType;
+            nestsAtStart = (Nests(RoundManager.Instance, t => t == type, true).Count, Nests(RoundManager.Instance, t => t == type, false).Count, IsInside(__instance.transform.position));
+        });
+
+        /// <summary>After SpawnControl put the whole list back and StarlancerAIFix turned the AI to its side.</summary>
+        [HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.Start))]
+        [HarmonyPostfix]
+        [HarmonyPriority(Priority.Last)]
+        private static void AfterNestEnemyStart(EnemyAI __instance) => Guard("nest enemy start", () =>
+        {
+            if (nestsAtStart == null)
+            {
+                return;
+            }
+            var (insideBefore, outsideBefore, spawnedInside) = nestsAtStart.Value;
+            nestsAtStart = null;
+            var type = __instance.enemyType;
+            var key = Keys.Enemy(type);
+            var insideNow = Nests(RoundManager.Instance, t => t == type, true).Count;
+            var outsideNow = Nests(RoundManager.Instance, t => t == type, false).Count;
+            if (!spawnedInside)
+            {
+                Report.Check(insideNow == insideBefore, $"{Day}: {key} spawned outside and left the inside nests alone", $"{insideBefore} -> {insideNow}");
+                return;
+            }
+            Report.Check(outsideNow == outsideBefore, $"{Day}: {key} spawned inside and used no outside nest", $"{outsideBefore} -> {outsideNow}");
+            if (insideBefore == 0)
+            {
+                Report.Check(__instance.isEnemyDead, $"{Day}: {key} spawned inside with no inside nest left and is removed, as the game does without a nest");
+                return;
+            }
+            var position = __instance.transform.position;
+            Report.Check(insideNow == insideBefore - 1 && !__instance.isEnemyDead && !__instance.isOutside && IsInside(position),
+                $"{Day}: {key} spawned inside, took an inside nest, is alive and runs its inside AI at {position}",
+                $"inside nests {insideBefore} -> {insideNow}, dead {__instance.isEnemyDead}, isOutside {__instance.isOutside}, inside {IsInside(position)}");
+            InsideBirds[__instance] = key;
+            insideBirdSpawns++;
+        });
+
+        [HarmonyPatch(typeof(EnemyAI), nameof(EnemyAI.SwitchToBehaviourStateOnLocalClient))]
+        [HarmonyPostfix]
+        private static void AfterBehaviourSwitch(EnemyAI __instance, int stateIndex)
+        {
+            if (stateIndex == 2 && __instance is RadMechAI && InsideBirds.TryGetValue(__instance, out var key))
+            {
+                Report.Fail($"{Day}: {key} took off inside at {__instance.transform.position}");
+            }
+        }
+
+        [HarmonyPatch(typeof(RadMechAI), nameof(RadMechAI.FinishedCurrentSearchRoutine))]
+        [HarmonyPrefix]
+        [HarmonyAfter(SpawnControlId)]
+        private static void AfterSearchEndedPrefix(RadMechAI __instance, bool __runOriginal) => Guard("inside flight", () =>
+        {
+            if (!InsideBirds.TryGetValue(__instance, out var key))
+            {
+                return;
+            }
+            searchesEndedInside++;
+            Report.Check(!__runOriginal, $"{Day}: {key} ended a search inside and SpawnControl kept it from taking off");
+        });
+
+        /// <summary>Each wave (host): the inside nest enemies are still alive, inside, and on the ground.</summary>
+        [HarmonyPatch(typeof(RoundManager), "AdvanceHourAndSpawnNewBatchOfEnemies")]
+        [HarmonyPostfix]
+        private static void AfterHourInsideBirds() => Guard("inside nest enemies", () =>
+        {
+            foreach (var bird in InsideBirds.ToList())
+            {
+                if (bird.Key == null)
+                {
+                    InsideBirds.Remove(bird.Key);
+                    Report.Info($"{Day}: an inside {bird.Value} was removed by the game or a mod.");
+                    continue;
+                }
+                var position = bird.Key.transform.position;
+                if (!bird.Key.isEnemyDead && !bird.Key.isOutside && IsInside(position) && bird.Key.currentBehaviourStateIndex != 2)
+                {
+                    Report.Tally($"inside {bird.Value} still alive, inside and on the ground at a wave");
+                }
+                else
+                {
+                    Report.Fail($"{Day}: inside {bird.Value} at {position}: dead {bird.Key.isEnemyDead}, isOutside {bird.Key.isOutside}, inside {IsInside(position)}, state {bird.Key.currentBehaviourStateIndex}");
+                }
+            }
+        });
 
         // Helpers.
 

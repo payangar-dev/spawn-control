@@ -44,6 +44,10 @@ namespace SpawnControl.InGameHarness
             {
                 Report.Fail("SpawnControl is not loaded");
             }
+            foreach (var guid in scenario.RequirePlugins ?? new List<string>())
+            {
+                Report.Check(Chainloader.PluginInfos.ContainsKey(guid), $"{guid} is loaded, as the scenario requires");
+            }
             var watcher = new SpawnControlLogWatcher();
             BepInEx.Logging.Logger.Listeners.Add(watcher);
             Application.logMessageReceived += watcher.OnUnityLog;

@@ -9,6 +9,7 @@ Initial release.
 - Per moon: interior table, power budget of each pool (weeds included), minimum and maximum draws per wave (weeds excepted), maximum spawns per day of each pool (weeds included, each member of a group counts), hours between waves, forced enemy, exclusive pools.
 - Per moon and weather: a `weathers` block overrides the moon's wave interval, forced enemy and pool settings, field by field, on the days the moon has that weather. Interiors do not depend on the weather.
 - Per enemy: power, daily maximum, clock window, with overrides per weather or per moon and weather, and placement in another pool with StarlancerAIFix.
+- Old Birds and other enemies with a nest in the inside pool, with StarlancerAIFix: dormant nests placed inside at landing from the inside pool's settings, woken by inside spawns only, no flight inside, woken by the apparatus like the outside ones.
 - Game lists edited in place, never reordered; every game value restored at the end of the day.
 - Discovery file (`spawn-control.discovery.json`) listing the keys and values of everything installed.
 - Multiplayer: the host refuses players without the mod or with another version and sends its config to everyone; a player missing one of the config's interiors leaves the lobby with the differences.

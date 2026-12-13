@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Bootstrap;
 using HarmonyLib;
+using SpawnControl.Content;
 using SpawnControl.Core;
 using SpawnControl.Landing;
 using SpawnControl.Spawning;
@@ -86,6 +87,7 @@ namespace SpawnControl.Patches
             if (IsActive(__instance))
             {
                 Hide(Pool.Inside, __instance.currentLevel.Enemies, spawnTime);
+                HideNestless(__instance);
             }
             return true;
         }
@@ -450,6 +452,35 @@ namespace SpawnControl.Patches
             if (keys.Count > 0)
             {
                 Log.Debug($"{pool.JsonName()} draw at {ClockText(clock, dayTime)}: out of their hours: {string.Join(", ", keys.Distinct())}.");
+            }
+        }
+
+        /// <summary>
+        /// Sets to 0, for this inside draw only, the inside nest enemies that need a nest and have no inside nest left
+        /// for them: drawn, they would remove themselves at their vent (EnemyAI.Start). The draw then goes to another
+        /// enemy, on the host only, so every machine sees the same spawns. An enemy rush still draws its enemy.
+        /// </summary>
+        private static void HideNestless(RoundManager roundManager)
+        {
+            if (!InsideNests.Any)
+            {
+                return;
+            }
+            var hidden = Hidden[(int)Pool.Inside];
+            foreach (var entry in roundManager.currentLevel.Enemies)
+            {
+                if (entry?.enemyType == null || entry.rarity <= 0)
+                {
+                    continue;
+                }
+                var type = ContentIndex.Canonical(entry.enemyType);
+                if (!type.requireNestObjectsToSpawn || !InsideNests.Handles(type) || InsideNests.FreeInsideNests(roundManager, type) > 0)
+                {
+                    continue;
+                }
+                hidden.Add((entry, entry.rarity));
+                entry.rarity = 0;
+                Log.Debug($"inside draw: {type.enemyName} has no inside nest left, not drawn.");
             }
         }
 
