@@ -144,29 +144,29 @@ namespace SpawnControl.Core.Tests
         [Fact]
         public void Moon_weather_override_wins_over_weather_override_which_wins_over_the_base()
         {
-            Assert.Equal(10, EnemyResolver.MaxPerDay(Dog, Titan, Eclipsed));
-            Assert.Equal(6, EnemyResolver.MaxPerDay(Dog, Rend, Eclipsed));
-            Assert.Equal(3, EnemyResolver.MaxPerDay(Dog, Titan, Blizzard));
-            Assert.Equal(3, EnemyResolver.MaxPerDay(Dog, Titan, Clear));
+            Assert.Equal(10, EnemyResolver.MaxPerDay(Dog, Titan, null, Eclipsed));
+            Assert.Equal(6, EnemyResolver.MaxPerDay(Dog, Rend, null, Eclipsed));
+            Assert.Equal(3, EnemyResolver.MaxPerDay(Dog, Titan, null, Blizzard));
+            Assert.Equal(3, EnemyResolver.MaxPerDay(Dog, Titan, null, Clear));
         }
 
         [Fact]
         public void Overrides_apply_field_by_field()
         {
             // titan|eclipsed sets only the maximum: the hours come from the weather override, the power from the base.
-            Assert.Equal(6 * 60, EnemyResolver.Hours(Dog, Titan, Eclipsed)!.Start.MinuteOfDay);
-            Assert.Equal(2f, EnemyResolver.Power(Dog, Titan, Eclipsed));
-            Assert.Equal(5f, EnemyResolver.Power(Dog, Titan, Blizzard));
-            Assert.Equal(2f, EnemyResolver.Power(Dog, Rend, Blizzard));
-            Assert.Equal(18 * 60, EnemyResolver.Hours(Dog, Titan, Blizzard)!.Start.MinuteOfDay);
+            Assert.Equal(6 * 60, EnemyResolver.Hours(Dog, Titan, null, Eclipsed)!.Start.MinuteOfDay);
+            Assert.Equal(2f, EnemyResolver.Power(Dog, Titan, null, Eclipsed));
+            Assert.Equal(5f, EnemyResolver.Power(Dog, Titan, null, Blizzard));
+            Assert.Equal(2f, EnemyResolver.Power(Dog, Rend, null, Blizzard));
+            Assert.Equal(18 * 60, EnemyResolver.Hours(Dog, Titan, null, Blizzard)!.Start.MinuteOfDay);
         }
 
         [Fact]
         public void Unknown_weather_keeps_the_base_values()
         {
-            Assert.Equal(3, EnemyResolver.MaxPerDay(Dog, Titan, null));
-            Assert.Equal(2f, EnemyResolver.Power(Dog, Titan, null));
-            Assert.Equal(18 * 60, EnemyResolver.Hours(Dog, Titan, null)!.Start.MinuteOfDay);
+            Assert.Equal(3, EnemyResolver.MaxPerDay(Dog, Titan, null, null));
+            Assert.Equal(2f, EnemyResolver.Power(Dog, Titan, null, null));
+            Assert.Equal(18 * 60, EnemyResolver.Hours(Dog, Titan, null, null)!.Start.MinuteOfDay);
         }
 
         [Fact]
@@ -175,10 +175,10 @@ namespace SpawnControl.Core.Tests
             var enemy = TestConfigs.Valid("""
                 "enemies": { "a:e": { "overrides": { "a:eclipsed": { "power": 1 } } } }
                 """).Enemy("a:e")!;
-            Assert.Null(EnemyResolver.Power(enemy, Titan, Clear));
-            Assert.Equal(1f, EnemyResolver.Power(enemy, Titan, Eclipsed));
-            Assert.Null(EnemyResolver.MaxPerDay(enemy, Titan, Eclipsed));
-            Assert.Null(EnemyResolver.Hours(enemy, Titan, Eclipsed));
+            Assert.Null(EnemyResolver.Power(enemy, Titan, null, Clear));
+            Assert.Equal(1f, EnemyResolver.Power(enemy, Titan, null, Eclipsed));
+            Assert.Null(EnemyResolver.MaxPerDay(enemy, Titan, null, Eclipsed));
+            Assert.Null(EnemyResolver.Hours(enemy, Titan, null, Eclipsed));
         }
 
         // Weather in the inside pool.

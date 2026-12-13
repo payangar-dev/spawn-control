@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+
+- Enemy settings per interior: an enemy's `overrides` also take `"moon|interior"` and `"moon|interior|weather"` keys, for `power`, `max_per_day` and `hours`. Precedence, field by field: `moon|interior|weather`, `moon|interior`, `moon|weather`, `weather`, then the enemy's own value. The `overrides` of an enemy's pool block (hours only) take the same keys, in the same order. Resolved at landing with the day's interior and weather.
+
 ## 1.1.0
 
 First public release. Version 1.0.0 was an internal test build, never published; 1.1.0 differs from it so that a player still on that build is refused by the host.

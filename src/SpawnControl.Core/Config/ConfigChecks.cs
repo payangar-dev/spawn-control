@@ -34,7 +34,10 @@ namespace SpawnControl.Core
 
         public ISet<string> Weathers { get; } = new SortedSet<string>(ContentKeys.Comparer);
 
-        /// <summary>Second part of the inside pool's two-part combos: an interior or a weather, unknown only when it is neither.</summary>
+        /// <summary>
+        /// Second part of the inside pool's two-part combos and of two-part override keys: an interior or a weather,
+        /// unknown only when it is neither.
+        /// </summary>
         public ISet<string> InteriorsOrWeathers { get; } = new SortedSet<string>(ContentKeys.Comparer);
     }
 
@@ -125,17 +128,30 @@ namespace SpawnControl.Core
             return refs;
         }
 
-        /// <summary>Keys of "overrides": "weather" or "moon|weather".</summary>
+        /// <summary>
+        /// Keys of "overrides": "weather", "moon|interior" or "moon|weather" (the second part an interior or a weather),
+        /// "moon|interior|weather".
+        /// </summary>
         private static void AddOverrideKeys(ContentReferences refs, IEnumerable<string> keys)
         {
             foreach (var key in keys)
             {
                 var parts = key.Split(ContentKeys.ComboSeparator);
-                if (parts.Length == 2)
+                switch (parts.Length)
                 {
-                    refs.Moons.Add(parts[0]);
+                    case 1:
+                        refs.Weathers.Add(parts[0]);
+                        break;
+                    case 2:
+                        refs.Moons.Add(parts[0]);
+                        refs.InteriorsOrWeathers.Add(parts[1]);
+                        break;
+                    default:
+                        refs.Moons.Add(parts[0]);
+                        refs.Interiors.Add(parts[1]);
+                        refs.Weathers.Add(parts[2]);
+                        break;
                 }
-                refs.Weathers.Add(parts[parts.Length - 1]);
             }
         }
     }

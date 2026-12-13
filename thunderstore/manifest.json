@@ -1,6 +1,6 @@
 {
   "name": "SpawnControl",
-  "version_number": "1.1.0",
+  "version_number": "1.2.0",
   "website_url": "https://github.com/payangar-dev/spawn-control",
   "description": "One config for enemy spawns and interiors on every moon, vanilla or modded. Changes nothing until you configure it.",
   "dependencies": [

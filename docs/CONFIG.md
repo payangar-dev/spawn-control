@@ -125,9 +125,9 @@ The weather is the day's weather, decided in orbit before the lever is pulled an
 | `max_per_day` | How many can spawn in a day, whole number from 0 to 10000. |
 | `hours` | `["HH:MM", "HH:MM"]`, 24-hour clock as the game shows it. The enemy is not drawn outside this window. The start is included, the end excluded. The window runs forward on the clock from the start to the end, across midnight when the end comes first, and the day starts at 06:00: `["22:00", "02:00"]` runs across midnight, `["18:00", "06:00"]` runs from 18:00 to the end of the day, `["18:00", "10:00"]` allows 06:00 to 10:00 and 18:00 onward. The window follows mods that change the length or number of hours. Inside enemies are checked at the time their vent opens, outside ones when their wave is drawn. An enemy rush still brings its enemy outside its hours, as it does when its weight is 0. Daytime enemies still leave at the game's time whatever their window. The enemy's block for a pool, or the moon's pool, can set another window, see [Hours per pool](#hours-per-pool). |
 | `inside`, `outside`, `daytime`, `weeds` | Weight rules and hours of the enemy in that pool, see below. |
-| `overrides` | `power`, `max_per_day` and `hours` for one weather, or for one moon on one weather, see below. |
+| `overrides` | `power`, `max_per_day` and `hours` for one weather, or for one moon on one interior, one weather or both, see below. |
 
-### Overrides by weather
+### Overrides by weather and interior
 
 ```json
 "lethal_company:mouthdog": {
@@ -140,7 +140,20 @@ The weather is the day's weather, decided in orbit before the lever is pulled an
 }
 ```
 
-An override is keyed by a weather (`"weather"`) or by a moon on a weather (`"moon|weather"`), and takes `power`, `max_per_day` and `hours` with the same values as on the enemy. Each value is resolved on its own: the `"moon|weather"` override, else the `"weather"` override, else the enemy's own value, else the game's. In the example, on Titan during an eclipse the dog's maximum is 10 and its hours come from the eclipse override; on another eclipsed moon its maximum is 6; on any other day it is 2. An override can replace the hours but not remove them; a pool block, the enemy's or the moon's, can (see [Hours per pool](#hours-per-pool)). Like the rest of the config, overrides follow the weather at landing.
+An override takes `power`, `max_per_day` and `hours`, with the same values as on the enemy. Its key says on which days it applies:
+
+| Key | Applies |
+|---|---|
+| `"weather"` | on that weather, on every moon |
+| `"moon\|weather"` | on that moon with that weather |
+| `"moon\|interior"` | on that moon when the day's interior is that one, whatever the weather |
+| `"moon\|interior\|weather"` | on that moon with that interior and that weather |
+
+Each value is resolved on its own, from the most specific key to the least: the `"moon|interior|weather"` override, else `"moon|interior"`, else `"moon|weather"`, else `"weather"`, else the enemy's own value, else the game's. An interior key wins over a weather key, unlike weight combos, where `"moon|weather"` wins over `"moon|interior"`. A two-part key names an interior or a weather: the mod looks it up as both, as for combos (their keys never collide), and reports it in the log only when it names neither.
+
+In the example, on Titan during an eclipse the dog's maximum is 10 and its hours come from the eclipse override; on another eclipsed moon its maximum is 6; on any other day it is 2. An override can replace the hours but not remove them; a pool block, the enemy's or the moon's, can (see [Hours per pool](#hours-per-pool)).
+
+Like the rest of the config, overrides follow the interior and the weather at landing. The interior is the one generated that day, the same for every player. An enemy's power and maximum hold wherever it spawns that day, in every pool. [Example: Experimentation by interior](#example-experimentation-by-interior) shows interior keys at work.
 
 ### Weight rules
 
@@ -151,7 +164,7 @@ An override is keyed by a weather (`"weather"`) or by a moon on a weather (`"moo
 | `weathers` | Every pool. Weather key to modifier. |
 | `combos` | Combo key to weight. Every pool takes `"moon|weather"`; the inside pool also takes `"moon|interior"` and `"moon|interior|weather"`. |
 | `hours` | The enemy's clock window in this pool, or `null` for any time. See [Hours per pool](#hours-per-pool). |
-| `overrides` | `"weather"` or `"moon|weather"` key to `{ "hours": ... }`. Only `hours` is allowed here. See [Hours per pool](#hours-per-pool). |
+| `overrides` | The keys of an enemy's `overrides` (see [Overrides by weather and interior](#overrides-by-weather-and-interior)) to `{ "hours": ... }`. Only `hours` is allowed here. See [Hours per pool](#hours-per-pool). |
 
 A modifier is a string: `"=n"` sets the weight to n, `"+n"` adds n (n a whole number), `"xn"` multiplies by n (`"x1.5"`, `"x0.5"`) and rounds to the nearest whole number.
 
@@ -183,18 +196,18 @@ The game's lists are edited in place and never reordered: a removed enemy stays 
 }
 ```
 
-An enemy's pool block takes `hours`, with the same values as the enemy's, and `overrides` keyed by a weather or by a moon on a weather, which take `hours` only (`power` and `max_per_day` stay in the enemy's own `overrides`). A moon's pool takes `hours` too (see [Moons](#moons)), for every enemy drawn from that pool on that moon, the ones this file does not mention included; for one weather, it goes in the pool of the moon's weather block, resolved like the pool's other settings. In a pool block, `"hours": null` means any time, even when the enemy has hours of its own. Setting only hours in a pool block changes no weight and adds the enemy to no pool.
+An enemy's pool block takes `hours`, with the same values as the enemy's, and `overrides` with the keys of the enemy's own (a weather, or a moon on an interior, a weather or both), which take `hours` only (`power` and `max_per_day` stay in the enemy's own `overrides`). A moon's pool takes `hours` too (see [Moons](#moons)), for every enemy drawn from that pool on that moon, the ones this file does not mention included; for one weather, it goes in the pool of the moon's weather block, resolved like the pool's other settings. In a pool block, `"hours": null` means any time, even when the enemy has hours of its own. Setting only hours in a pool block changes no weight and adds the enemy to no pool.
 
 The window of an enemy drawn from a pool on a moon is the first value found in this order, `null` included:
 
 | Step | Where | Looked up in order |
 |---|---|---|
-| 1 | The enemy's block for the pool | its `"moon\|weather"` override, its `"weather"` override, its `hours` |
+| 1 | The enemy's block for the pool | its `"moon\|interior\|weather"`, `"moon\|interior"`, `"moon\|weather"` and `"weather"` overrides, then its `hours` |
 | 2 | The moon's pool | `hours` in the pool of the moon's block for the day's weather, then `hours` in the moon's pool |
-| 3 | The enemy | its `"moon\|weather"` override, its `"weather"` override, its `hours` |
+| 3 | The enemy | its `"moon\|interior\|weather"`, `"moon\|interior"`, `"moon\|weather"` and `"weather"` overrides, then its `hours` |
 | 4 | Nothing found | any time |
 
-A value found at one step wins over every later step, so a `null` ends the search with "any time". In the example, the dogs outside spawn from 22:00 on most days, from 16:00 (and before 08:00) on an eclipsed day, at any time on Titan during an eclipse; inside they spawn at any time; in the other pools they keep the enemy's 18:00 to 24:00, unless the moon's pool sets a window. Like the rest of the config, this follows the weather at landing, and the window is checked for the pool of the draw: when its vent opens for the inside pool, when the wave is drawn for the pools outside.
+A value found at one step wins over every later step, so a `null` ends the search with "any time". In the example, the dogs outside spawn from 22:00 on most days, from 16:00 (and before 08:00) on an eclipsed day, at any time on Titan during an eclipse; inside they spawn at any time; in the other pools they keep the enemy's 18:00 to 24:00, unless the moon's pool sets a window. Like the rest of the config, this follows the interior and the weather at landing, and the window is checked for the pool of the draw: when its vent opens for the inside pool, when the wave is drawn for the pools outside.
 
 ### Old Birds inside
 
@@ -273,3 +286,32 @@ Titan with a fixed outside pool that only opens at night, earlier when the weath
 - The hours are set on Titan's outside pool, so they apply to every enemy drawn outside on Titan, and only on Titan. On a normal night the pool opens at 22:00 and runs to the end of the day; in a snowfall at 20:00, in a blizzard at 18:00, during an eclipse at 16:00. Each weather block only sets the pool's `hours` (and, for the eclipse, its other fields), so the budget and draws of the moon still apply on snowfall and blizzard days. Since the day starts at 06:00, an end after 06:00 also opens the early morning on purpose: 06:00 to 07:00 in a blizzard, 06:00 to 08:00 during an eclipse.
 - The dogs also spawn inside on Titan, at any time: Titan's inside pool sets no hours, and neither does the dog. An enemy that needs its own window outside writes it in its `outside` block, which wins over the moon's pool (see [Hours per pool](#hours-per-pool)).
 - The Masked is an inside enemy, the dog an outside one: placing them in the other pool needs StarlancerAIFix. The Angler, the snowfall and the blizzard come from mods (`beacon_angler`, WeatherRegistry); the discovery file lists the keys installed in your profile.
+
+## Example: Experimentation by interior
+
+On Experimentation, the Aloe can come twice a day in Expanded Facility and in Substation, once in any other interior; Thumpers are capped at 2 a day in Substation and keep the game's maximum elsewhere.
+
+```json
+{
+  "schema": "spawn-control",
+  "schema_version": 1,
+  "enemies": {
+    "lethallib:aloe": {
+      "max_per_day": 1,
+      "overrides": {
+        "lethal_company:experimentation|magicwesleysmod:expandedfacility": { "max_per_day": 2 },
+        "lethal_company:experimentation|genericinteriorsdrandss:substationflow": { "max_per_day": 2 }
+      }
+    },
+    "lethal_company:crawler": {
+      "overrides": {
+        "lethal_company:experimentation|genericinteriorsdrandss:substationflow": { "max_per_day": 2 }
+      }
+    }
+  }
+}
+```
+
+- The Aloe's `max_per_day` of 1 applies on every moon and in every interior the overrides do not name, on Experimentation and elsewhere.
+- No weather is named, so the overrides hold whatever the weather. An override such as `"lethal_company:experimentation|genericinteriorsdrandss:substationflow|lethal_company:eclipsed"` would win over them on an eclipsed day.
+- The example only sets maximums: the Aloe still needs an inside weight on Experimentation to spawn there (the game's or one set in `inside.moons`), and the two interiors must be able to appear on the moon (its `interiors` table). Expanded Facility and Substation come from mods; the Thumper is `lethal_company:crawler`. The discovery file lists the keys installed in your profile.

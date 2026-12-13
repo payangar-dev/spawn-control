@@ -31,6 +31,9 @@ namespace SpawnControl.Core
         public const int MaxPower = 10_000;
         public const int MaxPerDay = 10_000;
 
+        /// <summary>Key shapes of an enemy's "overrides" and of a pool block's "overrides", for the messages.</summary>
+        private const string OverrideKeyShapes = "\"weather\", \"moon|weather\", \"moon|interior\" or \"moon|interior|weather\"";
+
         public static ConfigParseResult Parse(string json)
         {
             var parser = new Parser();
@@ -413,18 +416,21 @@ namespace SpawnControl.Core
                 return enemy;
             }
 
-            /// <summary>Reads an enemy's "overrides": "weather" or "moon|weather" keys to power, max_per_day and hours.</summary>
+            /// <summary>
+            /// Reads an enemy's "overrides": "weather", "moon|weather", "moon|interior" or "moon|interior|weather" keys to
+            /// power, max_per_day and hours. A two-part key is looked up as an interior and as a weather, as in combos.
+            /// </summary>
             private IReadOnlyDictionary<string, EnemyOverride> ReadOverrides(JToken token)
             {
                 var result = new Dictionary<string, EnemyOverride>(ContentKeys.Comparer);
                 if (!(token is JObject obj))
                 {
-                    Error(token, "\"overrides\" must be an object of \"weather\" or \"moon|weather\" key to values.");
+                    Error(token, $"\"overrides\" must be an object of {OverrideKeyShapes} key to values.");
                     return result;
                 }
                 foreach (var property in obj.Properties())
                 {
-                    var key = ReadComboKey(property, 1, 2, "\"weather\" or \"moon|weather\"");
+                    var key = ReadComboKey(property, 1, 3, OverrideKeyShapes);
                     if (key == null)
                     {
                         continue;
@@ -480,7 +486,7 @@ namespace SpawnControl.Core
                 return window != null ? new HoursSetting(window) : null;
             }
 
-            /// <summary>Reads the "overrides" of an enemy's pool block: "weather" or "moon|weather" keys to hours only.</summary>
+            /// <summary>Reads the "overrides" of an enemy's pool block: the keys of an enemy's "overrides" to hours only.</summary>
             private IReadOnlyDictionary<string, HoursSetting> ReadPoolOverrides(JToken token)
             {
                 var result = new Dictionary<string, HoursSetting>(ContentKeys.Comparer);
@@ -488,12 +494,12 @@ namespace SpawnControl.Core
                 var seen = new HashSet<string>(ContentKeys.Comparer);
                 if (!(token is JObject obj))
                 {
-                    Error(token, "\"overrides\" must be an object of \"weather\" or \"moon|weather\" key to { \"hours\": ... }.");
+                    Error(token, $"\"overrides\" must be an object of {OverrideKeyShapes} key to {{ \"hours\": ... }}.");
                     return result;
                 }
                 foreach (var property in obj.Properties())
                 {
-                    var key = ReadComboKey(property, 1, 2, "\"weather\" or \"moon|weather\"");
+                    var key = ReadComboKey(property, 1, 3, OverrideKeyShapes);
                     if (key == null)
                     {
                         continue;

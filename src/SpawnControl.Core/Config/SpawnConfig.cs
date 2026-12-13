@@ -74,7 +74,7 @@ namespace SpawnControl.Core
 
         /// <summary>
         /// Clock window of every enemy drawn from this pool on the moon. Null: not set here (the moon's value in a
-        /// weather block, else no pool window). See <see cref="EnemyResolver.Hours(SpawnConfig, EnemyConfig?, Pool, string, string?)"/>.
+        /// weather block, else no pool window). See <see cref="EnemyResolver.Hours(SpawnConfig, EnemyConfig?, Pool, string, string?, string?)"/>.
         /// </summary>
         public HoursSetting? Hours { get; internal set; }
     }
@@ -133,13 +133,13 @@ namespace SpawnControl.Core
         public EnemyPoolRule? Pool(Pool pool) => Pools.TryGetValue(pool, out var rule) ? rule : null;
 
         /// <summary>
-        /// Weather key or <see cref="ContentKeys.Combo(string, string)"/> "moon|weather" key to values that replace the
-        /// base ones, field by field. See <see cref="EnemyResolver"/>.
+        /// "weather", "moon|weather", "moon|interior" or "moon|interior|weather" key (see <see cref="ContentKeys.Combo(string, string)"/>)
+        /// to values that replace the base ones, field by field. See <see cref="EnemyResolver"/>.
         /// </summary>
         public IReadOnlyDictionary<string, EnemyOverride> Overrides { get; internal set; } = new Dictionary<string, EnemyOverride>(ContentKeys.Comparer);
     }
 
-    /// <summary>Values of an enemy for one weather, or one moon on one weather. Null keeps the less specific value.</summary>
+    /// <summary>Values of an enemy for one weather, or one moon on one interior, weather or both. Null keeps the less specific value.</summary>
     public sealed class EnemyOverride
     {
         public float? Power { get; internal set; }
@@ -174,8 +174,9 @@ namespace SpawnControl.Core
         public HoursSetting? Hours { get; internal set; }
 
         /// <summary>
-        /// Weather key or "moon|weather" key to the clock window of the enemy in this pool on that day. See
-        /// <see cref="EnemyResolver.Hours(SpawnConfig, EnemyConfig?, Pool, string, string?)"/>.
+        /// "weather", "moon|weather", "moon|interior" or "moon|interior|weather" key to the clock window of the enemy in
+        /// this pool on that day. See
+        /// <see cref="EnemyResolver.Hours(SpawnConfig, EnemyConfig?, Pool, string, string?, string?)"/>.
         /// </summary>
         public IReadOnlyDictionary<string, HoursSetting> HoursOverrides { get; internal set; } = new Dictionary<string, HoursSetting>(ContentKeys.Comparer);
     }

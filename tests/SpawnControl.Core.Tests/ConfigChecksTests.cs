@@ -100,8 +100,8 @@ namespace SpawnControl.Core.Tests
             Assert.Equal(new[] { "a:dog", "a:nutcracker" }, refs.Enemies);
             Assert.Equal(new[] { "a:dine", "a:rend", "a:titan" }, refs.Moons);
             Assert.Equal(new[] { "a:mansion" }, refs.Interiors);
-            Assert.Equal(new[] { "a:eclipsed", "a:flooded", "a:foggy", "a:rainy", "a:stormy" }, refs.Weathers);
-            Assert.Empty(refs.InteriorsOrWeathers);
+            Assert.Equal(new[] { "a:eclipsed", "a:flooded", "a:rainy", "a:stormy" }, refs.Weathers);
+            Assert.Equal(new[] { "a:foggy" }, refs.InteriorsOrWeathers);
         }
     }
 }

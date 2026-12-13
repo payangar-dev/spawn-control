@@ -103,8 +103,10 @@ namespace SpawnControl.Core.Tests
         // Enemy overrides
         [InlineData("\"enemies\": { \"a:e\": { \"overrides\": [] } }", "enemies['a:e'].overrides", "must be an object")]
         [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": 3 } } }", "enemies['a:e'].overrides['a:w']", "must be an object")]
-        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"*\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['*']", "\"weather\" or \"moon|weather\"")]
-        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:m|a:i|a:w\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['a:m|a:i|a:w']", "\"weather\" or \"moon|weather\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"*\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['*']", "\"moon|interior\" or \"moon|interior|weather\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:m|a:i|a:w|a:x\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['a:m|a:i|a:w|a:x']", "\"moon|interior\" or \"moon|interior|weather\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:m|\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['a:m|']", "\"moon|interior\" or \"moon|interior|weather\"")]
+        [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:m|a:i|a:w\": { \"power\": 1 }, \"A:M|A:I|A:W\": { \"power\": 2 } } } }", "enemies['a:e'].overrides['A:M|A:I|A:W']", "another override")]
         [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"*|a:w\": { \"power\": 1 } } } }", "enemies['a:e'].overrides['*|a:w']", "without \"*\"")]
         [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": { \"inside\": {} } } } }", "enemies['a:e'].overrides['a:w'].inside", "unknown key")]
         [InlineData("\"enemies\": { \"a:e\": { \"overrides\": { \"a:w\": { \"power\": -1 } } } }", "enemies['a:e'].overrides['a:w'].power", "from 0 to 10000")]

@@ -15,7 +15,7 @@ namespace SpawnControl.Core.Tests
 
         /// <summary>The enemy's window in a pool, on a config whose moons set no pool hours.</summary>
         private static TimeWindow? Hours(EnemyConfig enemy, Pool pool, string moon, string? weather) =>
-            EnemyResolver.Hours(SpawnConfig.Neutral, enemy, pool, moon, weather);
+            EnemyResolver.Hours(SpawnConfig.Neutral, enemy, pool, moon, null, weather);
 
         private static EnemyConfig Enemy(string members) =>
             TestConfigs.Valid($$"""
@@ -81,7 +81,7 @@ namespace SpawnControl.Core.Tests
         [InlineData("\"outside\": { \"overrides\": { \"a:w\": { \"moons\": {} } } }", "enemies['a:e'].outside.overrides['a:w'].moons", "only takes \"hours\"")]
         [InlineData("\"outside\": { \"overrides\": [] }", "enemies['a:e'].outside.overrides", "must be an object")]
         [InlineData("\"outside\": { \"overrides\": { \"a:w\": null } }", "enemies['a:e'].outside.overrides['a:w']", "must be an object with \"hours\"")]
-        [InlineData("\"outside\": { \"overrides\": { \"a:m|a:i|a:w\": { \"hours\": null } } }", "enemies['a:e'].outside.overrides['a:m|a:i|a:w']", "\"weather\" or \"moon|weather\"")]
+        [InlineData("\"outside\": { \"overrides\": { \"a:m|a:i|a:w|a:x\": { \"hours\": null } } }", "enemies['a:e'].outside.overrides['a:m|a:i|a:w|a:x']", "\"moon|interior\" or \"moon|interior|weather\"")]
         [InlineData("\"outside\": { \"overrides\": { \"*\": { \"hours\": null } } }", "enemies['a:e'].outside.overrides['*']", "without \"*\"")]
         [InlineData("\"outside\": { \"overrides\": { \"a:w\": { \"hours\": null }, \"A:W\": { \"hours\": null } } }", "enemies['a:e'].outside.overrides['A:W']", "another override")]
         [InlineData("\"outside\": { \"overrides\": { \"a:w\": {}, \"A:W\": { \"hours\": null } } }", "enemies['a:e'].outside.overrides['A:W']", "another override")]
@@ -266,7 +266,8 @@ namespace SpawnControl.Core.Tests
                 """);
             var refs = ConfigChecks.References(config);
             Assert.Equal(new[] { "a:rend" }, refs.Moons);
-            Assert.Equal(new[] { "a:foggy", "a:stormy" }, refs.Weathers.ToArray());
+            Assert.Equal(new[] { "a:stormy" }, refs.Weathers.ToArray());
+            Assert.Equal(new[] { "a:foggy" }, refs.InteriorsOrWeathers.ToArray());
         }
     }
 }

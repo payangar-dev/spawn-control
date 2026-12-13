@@ -51,7 +51,7 @@ namespace SpawnControl.Spawning
 
         /// <param name="seed">StartOfRound.randomMapSeed: with the moon, tells a mid-day call from a new day.</param>
         /// <param name="lists">Each pool's list for today: an enemy's window is resolved for the pool it is drawn from.</param>
-        public static void StartDay(SpawnConfig config, ContentIndex index, string moon, string weather, int seed,
+        public static void StartDay(SpawnConfig config, ContentIndex index, string moon, string interior, string weather, int seed,
             IEnumerable<(Pool pool, List<SpawnableEnemyWithRarity> list)> lists)
         {
             // RefreshEnemiesList can run again during the day (see LandingApplier.Apply): the same day keeps its counts.
@@ -73,7 +73,7 @@ namespace SpawnControl.Spawning
                     // A moon's pool window also applies to enemies the config does not name and to those DawnLib does not know (logged by name).
                     var key = index.EnemyKey(type);
                     var enemy = key != null ? config.Enemy(key) : null;
-                    var hours = EnemyResolver.Hours(config, enemy, pool, moon, weather);
+                    var hours = EnemyResolver.Hours(config, enemy, pool, moon, interior, weather);
                     if (hours != null)
                     {
                         Windows[(int)pool][type] = (hours, key ?? type.enemyName);

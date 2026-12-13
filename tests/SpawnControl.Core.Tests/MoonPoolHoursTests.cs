@@ -18,7 +18,7 @@ namespace SpawnControl.Core.Tests
         private static int? StartMinute(TimeWindow? window) => window?.Start.MinuteOfDay;
 
         private static int? StartMinute(SpawnConfig config, string enemy, Pool pool, string moon, string? weather) =>
-            StartMinute(EnemyResolver.Hours(config, config.Enemy(enemy), pool, moon, weather));
+            StartMinute(EnemyResolver.Hours(config, config.Enemy(enemy), pool, moon, null, weather));
 
         // Parsing.
 
@@ -107,8 +107,8 @@ namespace SpawnControl.Core.Tests
                   }
                 }
                 """);
-            Assert.Equal(16 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Outside, Titan, Eclipsed)));
-            Assert.Null(EnemyResolver.Hours(config, null, Pool.Outside, Titan, Clear));
+            Assert.Equal(16 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Outside, Titan, null, Eclipsed)));
+            Assert.Null(EnemyResolver.Hours(config, null, Pool.Outside, Titan, null, Clear));
         }
 
         // Precedence across the three chains.
@@ -175,8 +175,8 @@ namespace SpawnControl.Core.Tests
         [Fact]
         public void Without_any_window_the_enemy_spawns_at_any_time()
         {
-            Assert.Null(EnemyResolver.Hours(AllLayers, null, Pool.Inside, Titan, Eclipsed));
-            Assert.Null(EnemyResolver.Hours(AllLayers, null, Pool.Outside, Rend, Eclipsed));
+            Assert.Null(EnemyResolver.Hours(AllLayers, null, Pool.Inside, Titan, null, Eclipsed));
+            Assert.Null(EnemyResolver.Hours(AllLayers, null, Pool.Outside, Rend, null, Eclipsed));
         }
 
         [Fact]
@@ -200,14 +200,14 @@ namespace SpawnControl.Core.Tests
                 """);
 
             // An enemy pool block's null beats the moon's window.
-            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:anytime"), Pool.Outside, Titan, Clear));
-            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:override"), Pool.Outside, Titan, Blizzard));
+            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:anytime"), Pool.Outside, Titan, null, Clear));
+            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:override"), Pool.Outside, Titan, null, Blizzard));
             Assert.Equal(15 * 60, StartMinute(config, "a:override", Pool.Outside, Titan, Clear));
             // A weather block's null beats the moon's window and the enemy's own chain.
-            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:night"), Pool.Outside, Titan, Eclipsed));
+            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:night"), Pool.Outside, Titan, null, Eclipsed));
             // A moon pool's null beats the enemy's own chain.
-            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:night"), Pool.Inside, Titan, Eclipsed));
-            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:night"), Pool.Inside, Titan, Clear));
+            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:night"), Pool.Inside, Titan, null, Eclipsed));
+            Assert.Null(EnemyResolver.Hours(config, config.Enemy("a:night"), Pool.Inside, Titan, null, Clear));
             // Where no pool says anything, the enemy keeps its hours.
             Assert.Equal(20 * 60, StartMinute(config, "a:night", Pool.Daytime, Titan, Eclipsed));
             Assert.Equal(18 * 60, StartMinute(config, "a:night", Pool.Outside, Rend, Clear));
@@ -228,7 +228,7 @@ namespace SpawnControl.Core.Tests
                 """);
 
             // An enemy the config does not name, one with weights only, one with hours of its own.
-            Assert.Equal(22 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Outside, Titan, Clear)));
+            Assert.Equal(22 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Outside, Titan, null, Clear)));
             Assert.Equal(22 * 60, StartMinute(config, "a:weighted", Pool.Outside, Titan, Clear));
             Assert.Equal(22 * 60, StartMinute(config, "a:day", Pool.Outside, Titan, Blizzard));
             // Only the enemy's own pool block wins over it.
@@ -253,11 +253,11 @@ namespace SpawnControl.Core.Tests
             {
                 foreach (var enemy in new[] { "lethal_company:mouthdog", "lethal_company:forestgiant", "lethal_company:masked" })
                 {
-                    var window = EnemyResolver.Hours(config, config.Enemy(enemy), Pool.Outside, titan, weather)!;
+                    var window = EnemyResolver.Hours(config, config.Enemy(enemy), Pool.Outside, titan, null, weather)!;
                     Assert.Equal((start * 60, end * 60), (window.Start.MinuteOfDay, window.End.MinuteOfDay));
                 }
-                Assert.Null(EnemyResolver.Hours(config, config.Enemy("lethal_company:mouthdog"), Pool.Inside, titan, weather));
-                Assert.Null(EnemyResolver.Hours(config, config.Enemy("lethal_company:mouthdog"), Pool.Outside, "lethal_company:rend", weather));
+                Assert.Null(EnemyResolver.Hours(config, config.Enemy("lethal_company:mouthdog"), Pool.Inside, titan, null, weather));
+                Assert.Null(EnemyResolver.Hours(config, config.Enemy("lethal_company:mouthdog"), Pool.Outside, "lethal_company:rend", null, weather));
             }
             // The snowfall block sets only hours: the moon's budget still applies.
             Assert.Equal(10, MoonResolver.Power(config, titan, "weather_registry:snowfall", Pool.Outside));
@@ -276,14 +276,14 @@ namespace SpawnControl.Core.Tests
                 }
                 """);
 
-            Assert.Equal(22 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Outside, Titan, Eclipsed)));
-            Assert.Equal(6 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Daytime, Titan, Eclipsed)));
-            Assert.Null(EnemyResolver.Hours(config, null, Pool.Daytime, Titan, Clear));
-            Assert.Null(EnemyResolver.Hours(config, null, Pool.Inside, Titan, Eclipsed));
-            Assert.Null(EnemyResolver.Hours(config, null, Pool.Weeds, Titan, Clear));
-            Assert.Equal(12 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Inside, Rend, Clear)));
-            Assert.Null(EnemyResolver.Hours(config, null, Pool.Outside, Rend, Clear));
-            Assert.Null(EnemyResolver.Hours(config, null, Pool.Daytime, Rend, Eclipsed));
+            Assert.Equal(22 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Outside, Titan, null, Eclipsed)));
+            Assert.Equal(6 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Daytime, Titan, null, Eclipsed)));
+            Assert.Null(EnemyResolver.Hours(config, null, Pool.Daytime, Titan, null, Clear));
+            Assert.Null(EnemyResolver.Hours(config, null, Pool.Inside, Titan, null, Eclipsed));
+            Assert.Null(EnemyResolver.Hours(config, null, Pool.Weeds, Titan, null, Clear));
+            Assert.Equal(12 * 60, StartMinute(EnemyResolver.Hours(config, null, Pool.Inside, Rend, null, Clear)));
+            Assert.Null(EnemyResolver.Hours(config, null, Pool.Outside, Rend, null, Clear));
+            Assert.Null(EnemyResolver.Hours(config, null, Pool.Daytime, Rend, null, Eclipsed));
         }
     }
 }

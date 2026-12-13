@@ -123,9 +123,9 @@ namespace SpawnControl.Landing
             ApplyBudgets(roundManager, config, moon, weather, rushed != null);
             ApplyWaveInterval(roundManager, config, moon, weather);
             ApplyForcedEnemy(level, index, config, moon, weather);
-            ApplyEnemyValues(index, config, moon, weather, lists.Where(l => l.list != null).SelectMany(l => l.list));
+            ApplyEnemyValues(index, config, moon, interior, weather, lists.Where(l => l.list != null).SelectMany(l => l.list));
             ShareDailyCounts(config, lists.Where(l => l.list != null).Select(l => l.list), index, after);
-            StartWaves(config, index, moon, weather, lists.Where(l => l.list != null));
+            StartWaves(config, index, moon, interior, weather, lists.Where(l => l.list != null));
             StartInsideNests(index, config, level, moon, crossPool);
         }
 
@@ -425,9 +425,10 @@ namespace SpawnControl.Landing
         }
 
         /// <summary>Hands today's draws per wave and per day, weed budget and clock windows to the wave hooks (host only).</summary>
-        private static void StartWaves(SpawnConfig config, ContentIndex index, string moon, string weather, IEnumerable<(Pool pool, List<SpawnableEnemyWithRarity> list)> lists)
+        private static void StartWaves(SpawnConfig config, ContentIndex index, string moon, string interior, string weather,
+            IEnumerable<(Pool pool, List<SpawnableEnemyWithRarity> list)> lists)
         {
-            WaveRules.StartDay(config, index, moon, weather, StartOfRound.Instance.randomMapSeed, lists);
+            WaveRules.StartDay(config, index, moon, interior, weather, StartOfRound.Instance.randomMapSeed, lists);
             foreach (var pool in Pools.All)
             {
                 if (MoonResolver.PerWave(config, moon, weather, pool) is PerWave perWave)
@@ -515,17 +516,20 @@ namespace SpawnControl.Landing
             level.Enemies.Select(e => e != null && e.enemyType == type).ToList();
 
         /// <summary>
-        /// Power and daily maximum are per enemy, with the overrides of the day's moon and weather. Written to every
-        /// EnemyType object of the enemy: the one its prefab carries (counted once spawned) and the ones today's lists
-        /// hold (checked when drawing).
+        /// Power and daily maximum are per enemy, with the overrides of the day's moon, interior and weather. Written to
+        /// every EnemyType object of the enemy: the one its prefab carries (counted once spawned) and the ones today's
+        /// lists hold (checked when drawing). Written on every machine, though only the host reads them; nothing reads
+        /// them between the interior's generation and this postfix: the game's outside nest prediction and the inside
+        /// one run right after RefreshEnemiesList (RoundManager.FinishGeneratingNewLevelClientRpc), the waves later.
         /// </summary>
-        private static void ApplyEnemyValues(ContentIndex index, SpawnConfig config, string moon, string weather, IEnumerable<SpawnableEnemyWithRarity> entries)
+        private static void ApplyEnemyValues(ContentIndex index, SpawnConfig config, string moon, string interior, string weather,
+            IEnumerable<SpawnableEnemyWithRarity> entries)
         {
             var listed = entries.Where(e => e?.enemyType != null).Select(e => e.enemyType).Distinct().ToList();
             foreach (var enemy in config.Enemies.OrderBy(e => e.Key, ContentKeys.Comparer))
             {
-                var power = EnemyResolver.Power(enemy.Value, moon, weather);
-                var maxPerDay = EnemyResolver.MaxPerDay(enemy.Value, moon, weather);
+                var power = EnemyResolver.Power(enemy.Value, moon, interior, weather);
+                var maxPerDay = EnemyResolver.MaxPerDay(enemy.Value, moon, interior, weather);
                 var info = power != null || maxPerDay != null ? index.EnemyInfo(enemy.Key) : null;
                 if (info == null)
                 {
