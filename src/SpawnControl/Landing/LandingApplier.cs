@@ -125,7 +125,7 @@ namespace SpawnControl.Landing
             ApplyForcedEnemy(level, index, config, moon, weather);
             ApplyEnemyValues(index, config, moon, weather, lists.Where(l => l.list != null).SelectMany(l => l.list));
             ShareDailyCounts(config, lists.Where(l => l.list != null).Select(l => l.list), index, after);
-            StartWaves(config, index, moon, weather, lists.Where(l => l.list != null).SelectMany(l => l.list));
+            StartWaves(config, index, moon, weather, lists.Where(l => l.list != null));
             StartInsideNests(index, config, level, moon, crossPool);
         }
 
@@ -140,7 +140,7 @@ namespace SpawnControl.Landing
             var nestEnemies = level.Enemies
                 .Where(e => e?.enemyType != null && e.rarity > 0)
                 .Select(e => (key: index.EnemyKey(e.enemyType), type: ContentIndex.Canonical(e.enemyType)))
-                .Where(e => e.key != null && config.Enemy(e.key)?.Pool(Pool.Inside) != null && e.type.isOutsideEnemy && e.type.nestSpawnPrefab != null)
+                .Where(e => e.key != null && config.Enemy(e.key)?.Pool(Pool.Inside)?.SetsWeights == true && e.type.isOutsideEnemy && e.type.nestSpawnPrefab != null)
                 .ToList();
             if (nestEnemies.Count == 0)
             {
@@ -425,9 +425,9 @@ namespace SpawnControl.Landing
         }
 
         /// <summary>Hands today's draws per wave and per day, weed budget and clock windows to the wave hooks (host only).</summary>
-        private static void StartWaves(SpawnConfig config, ContentIndex index, string moon, string weather, IEnumerable<SpawnableEnemyWithRarity> entries)
+        private static void StartWaves(SpawnConfig config, ContentIndex index, string moon, string weather, IEnumerable<(Pool pool, List<SpawnableEnemyWithRarity> list)> lists)
         {
-            WaveRules.StartDay(config, index, moon, weather, StartOfRound.Instance.randomMapSeed, entries);
+            WaveRules.StartDay(config, index, moon, weather, StartOfRound.Instance.randomMapSeed, lists);
             foreach (var pool in Pools.All)
             {
                 if (MoonResolver.PerWave(config, moon, weather, pool) is PerWave perWave)

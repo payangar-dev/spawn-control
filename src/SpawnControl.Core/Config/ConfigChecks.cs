@@ -96,17 +96,10 @@ namespace SpawnControl.Core
             foreach (var enemy in config.Enemies)
             {
                 refs.Enemies.Add(enemy.Key);
-                foreach (var key in enemy.Value.Overrides.Keys)
-                {
-                    var parts = key.Split(ContentKeys.ComboSeparator);
-                    if (parts.Length == 2)
-                    {
-                        refs.Moons.Add(parts[0]);
-                    }
-                    refs.Weathers.Add(parts[parts.Length - 1]);
-                }
+                AddOverrideKeys(refs, enemy.Value.Overrides.Keys);
                 foreach (var rule in enemy.Value.Pools)
                 {
+                    AddOverrideKeys(refs, rule.Value.HoursOverrides.Keys);
                     foreach (var moon in rule.Value.Moons.Keys.Where(m => m != ContentKeys.AnyMoon))
                     {
                         refs.Moons.Add(moon);
@@ -130,6 +123,20 @@ namespace SpawnControl.Core
                 }
             }
             return refs;
+        }
+
+        /// <summary>Keys of "overrides": "weather" or "moon|weather".</summary>
+        private static void AddOverrideKeys(ContentReferences refs, IEnumerable<string> keys)
+        {
+            foreach (var key in keys)
+            {
+                var parts = key.Split(ContentKeys.ComboSeparator);
+                if (parts.Length == 2)
+                {
+                    refs.Moons.Add(parts[0]);
+                }
+                refs.Weathers.Add(parts[parts.Length - 1]);
+            }
         }
     }
 }

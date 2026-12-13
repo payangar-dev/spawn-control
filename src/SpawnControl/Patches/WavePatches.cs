@@ -430,7 +430,7 @@ namespace SpawnControl.Patches
         {
             ShowHidden(pool);
             var time = TimeOfDay.Instance;
-            if (!WaveRules.HasWindows || list == null || time == null || time.totalTime <= 0f)
+            if (!WaveRules.HasWindows(pool) || list == null || time == null || time.totalTime <= 0f)
             {
                 return;
             }
@@ -439,7 +439,7 @@ namespace SpawnControl.Patches
             var keys = new List<string>();
             foreach (var entry in list)
             {
-                if (entry == null || entry.rarity <= 0 || !WaveRules.TryGetWindow(entry.enemyType, out var window, out var key)
+                if (entry == null || entry.rarity <= 0 || !WaveRules.TryGetWindow(pool, entry.enemyType, out var window, out var key)
                     || clock.IsAllowed(window, dayTime))
                 {
                     continue;

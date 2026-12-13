@@ -160,5 +160,32 @@ namespace SpawnControl.Core
         /// "moon|interior" and "moon|interior|weather".
         /// </summary>
         public IReadOnlyDictionary<string, int> Combos { get; internal set; } = new Dictionary<string, int>(ContentKeys.Comparer);
+
+        /// <summary>Whether the rule has any weight rule; a rule with only hours changes no weight.</summary>
+        public bool SetsWeights => Moons.Count > 0 || InteriorModifiers.Count > 0 || WeatherModifiers.Count > 0 || Combos.Count > 0;
+
+        /// <summary>Clock window of the enemy in this pool. Null: the pool sets none, the enemy's own hours apply.</summary>
+        public HoursSetting? Hours { get; internal set; }
+
+        /// <summary>
+        /// Weather key or "moon|weather" key to the clock window of the enemy in this pool on that day. See
+        /// <see cref="EnemyResolver.Hours(EnemyConfig, Pool, string, string?)"/>.
+        /// </summary>
+        public IReadOnlyDictionary<string, HoursSetting> HoursOverrides { get; internal set; } = new Dictionary<string, HoursSetting>(ContentKeys.Comparer);
+    }
+
+    /// <summary>"hours" as written in an enemy's pool block: a clock window, or null for none (any time).</summary>
+    public sealed class HoursSetting
+    {
+        /// <summary>The setting written as null: no window, even when the enemy has hours of its own.</summary>
+        public static readonly HoursSetting AnyTime = new HoursSetting(null);
+
+        public HoursSetting(TimeWindow? window)
+        {
+            Window = window;
+        }
+
+        /// <summary>The window, or null when the enemy may be drawn at any time.</summary>
+        public TimeWindow? Window { get; }
     }
 }

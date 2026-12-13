@@ -436,7 +436,7 @@ namespace SpawnControl.Core
                                 values.MaxPerDay = ReadInt(field.Value, 0, MaxPerDay, "a whole number");
                                 break;
                             case "hours":
-                                values.Hours = ReadHours(field.Value);
+                                values.Hours = ReadHours(field.Value, "leave \"hours\" out of this override to keep the enemy's own, or write \"hours\": null in a pool block to allow any time there");
                                 break;
                             default:
                                 UnknownKey(field);
@@ -459,7 +459,70 @@ namespace SpawnControl.Core
                 return result;
             }
 
-            private TimeWindow? ReadHours(JToken token)
+            /// <summary>"hours" of an enemy's pool block or pool override: a window, or null for any time.</summary>
+            private HoursSetting? ReadPoolHours(JToken token)
+            {
+                if (token.Type == JTokenType.Null)
+                {
+                    return HoursSetting.AnyTime;
+                }
+                var window = ReadHours(token, "write null to allow any time in this pool");
+                return window != null ? new HoursSetting(window) : null;
+            }
+
+            /// <summary>Reads the "overrides" of an enemy's pool block: "weather" or "moon|weather" keys to hours only.</summary>
+            private IReadOnlyDictionary<string, HoursSetting> ReadPoolOverrides(JToken token)
+            {
+                var result = new Dictionary<string, HoursSetting>(ContentKeys.Comparer);
+                // Keys seen so far, stored or not: a duplicate of an empty or invalid override is still a duplicate.
+                var seen = new HashSet<string>(ContentKeys.Comparer);
+                if (!(token is JObject obj))
+                {
+                    Error(token, "\"overrides\" must be an object of \"weather\" or \"moon|weather\" key to { \"hours\": ... }.");
+                    return result;
+                }
+                foreach (var property in obj.Properties())
+                {
+                    var key = ReadComboKey(property, 1, 2, "\"weather\" or \"moon|weather\"");
+                    if (key == null)
+                    {
+                        continue;
+                    }
+                    if (!(property.Value is JObject valueObj))
+                    {
+                        Error(property.Value, "an override of a pool must be an object with \"hours\".");
+                        continue;
+                    }
+                    HoursSetting? hours = null;
+                    foreach (var field in valueObj.Properties())
+                    {
+                        if (field.Name == "hours")
+                        {
+                            hours = ReadPoolHours(field.Value);
+                        }
+                        else
+                        {
+                            Error(field.Value, $"\"{field.Name}\" is not allowed here: an override of a pool only takes \"hours\"; power and max_per_day go in the enemy's own \"overrides\".");
+                        }
+                    }
+                    if (valueObj.Count == 0)
+                    {
+                        Warning(valueObj, "this override sets nothing and has no effect.");
+                    }
+                    if (!seen.Add(key))
+                    {
+                        Error(property.Value, $"another override already stands for \"{key}\" (keys ignore case and go through aliases).");
+                    }
+                    else if (hours != null)
+                    {
+                        result[key] = hours;
+                    }
+                }
+                return result;
+            }
+
+            /// <param name="anyTimeHint">How to allow any time where this "hours" stands, for the error on an empty window.</param>
+            private TimeWindow? ReadHours(JToken token, string anyTimeHint = "leave \"hours\" out to allow any time")
             {
                 if (!(token is JArray array) || array.Count != 2)
                 {
@@ -474,7 +537,7 @@ namespace SpawnControl.Core
                 }
                 if (start.Value.MinuteOfDay % ClockTime.MinutesPerDay == end.Value.MinuteOfDay % ClockTime.MinutesPerDay)
                 {
-                    Error(token, "the window starts and ends at the same time; leave \"hours\" out to allow any time.");
+                    Error(token, $"the window starts and ends at the same time; {anyTimeHint}.");
                     return null;
                 }
                 return new TimeWindow(start.Value, end.Value);
@@ -514,12 +577,18 @@ namespace SpawnControl.Core
                         case "combos":
                             rule.Combos = ReadCombos(pool, value) ?? rule.Combos;
                             break;
+                        case "hours":
+                            rule.Hours = ReadPoolHours(value);
+                            break;
+                        case "overrides":
+                            rule.HoursOverrides = ReadPoolOverrides(value);
+                            break;
                         default:
                             UnknownKey(property);
                             break;
                     }
                 }
-                if (rule.Moons.Count == 0 && rule.InteriorModifiers.Count == 0 && rule.WeatherModifiers.Count == 0 && rule.Combos.Count == 0)
+                if (!rule.SetsWeights && obj["hours"] == null && rule.HoursOverrides.Count == 0)
                 {
                     Warning(obj, "this rule sets nothing and has no effect.");
                 }

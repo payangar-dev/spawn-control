@@ -30,7 +30,7 @@ Per enemy:
 
 - its weight in each pool, per moon, adjusted per interior (inside) and per weather (`"=n"`, `"+n"`, `"x1.5"`), with `moon|weather` combos, and inside `moon|interior` and `moon|interior|weather` combos, that win over everything;
 - its power cost and its maximum spawns per day, overridable per weather or per moon and weather (`overrides`, hours included);
-- the hours of the clock it can spawn at (`["18:00", "24:00"]` for a night-only enemy); the window follows mods that change the length of hours;
+- the hours of the clock it can spawn at (`["18:00", "24:00"]` for a night-only enemy), for all its pools or per pool (night-only outside, any time inside), overridable per weather or per moon and weather; the window follows mods that change the length of hours;
 - a pool other than its own (an inside enemy outside, for example), with StarlancerAIFix installed. Old Birds and other enemies with a nest can go inside this way: the host places their dormant nests inside at landing, as the game does outside, and an inside spawn wakes at one of them.
 
 Lists are edited in place and never reordered: a removed enemy stays at weight 0 and an added one goes at the end, which keeps vent sounds right on clients and protects mods that pick enemies by index (Contracted, LethalCCTV, Phenomena). The game's own rules keep working on top: enemy rush, indoor fog, the interior bonus (`increasedChanceInterior`), diversity power, eclipse, apparatus and end-of-quota minimums, groups, Old Bird nests.

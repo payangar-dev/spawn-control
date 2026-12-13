@@ -12,8 +12,9 @@ namespace SpawnControl.Spawning
     /// </summary>
     internal static class WaveRules
     {
-        private static readonly Dictionary<EnemyType, (TimeWindow window, string key)> Windows =
-            new Dictionary<EnemyType, (TimeWindow, string)>();
+        /// <summary>Per pool, the clock window of each enemy that has one in that pool today.</summary>
+        private static readonly Dictionary<EnemyType, (TimeWindow window, string key)>[] Windows =
+            Pools.All.Select(_ => new Dictionary<EnemyType, (TimeWindow, string)>()).ToArray();
 
         private static readonly WaveCounter[] Counters = Pools.All.Select(_ => new WaveCounter(null)).ToArray();
 
@@ -30,7 +31,7 @@ namespace SpawnControl.Spawning
         /// <summary>Today's weed budget, or null to keep the game's fixed budget.</summary>
         public static int? WeedBudget { get; private set; }
 
-        public static bool HasWindows => Windows.Count > 0;
+        public static bool HasWindows(Pool pool) => Windows[(int)pool].Count > 0;
 
         /// <summary>Pools that had a wave since the last wave summary.</summary>
         public static readonly bool[] Ran = new bool[Pools.All.Count];
@@ -49,7 +50,9 @@ namespace SpawnControl.Spawning
         }
 
         /// <param name="seed">StartOfRound.randomMapSeed: with the moon, tells a mid-day call from a new day.</param>
-        public static void StartDay(SpawnConfig config, ContentIndex index, string moon, string weather, int seed, IEnumerable<SpawnableEnemyWithRarity> entries)
+        /// <param name="lists">Each pool's list for today: an enemy's window is resolved for the pool it is drawn from.</param>
+        public static void StartDay(SpawnConfig config, ContentIndex index, string moon, string weather, int seed,
+            IEnumerable<(Pool pool, List<SpawnableEnemyWithRarity> list)> lists)
         {
             // RefreshEnemiesList can run again during the day (see LandingApplier.Apply): the same day keeps its counts.
             var sameDay = countedDay is (int s, string m) && s == seed && ContentKeys.Comparer.Equals(m, moon);
@@ -63,14 +66,17 @@ namespace SpawnControl.Spawning
             }
             countedDay = (seed, moon);
             WeedBudget = MoonResolver.Power(config, moon, weather, Pool.Weeds);
-            foreach (var type in entries.Where(e => e?.enemyType != null).Select(e => e.enemyType).Distinct())
+            foreach (var (pool, list) in lists)
             {
-                var key = index.EnemyKey(type);
-                var enemy = key != null ? config.Enemy(key) : null;
-                var hours = enemy != null ? EnemyResolver.Hours(enemy, moon, weather) : null;
-                if (hours != null)
+                foreach (var type in list.Where(e => e?.enemyType != null).Select(e => e.enemyType).Distinct())
                 {
-                    Windows[type] = (hours, key);
+                    var key = index.EnemyKey(type);
+                    var enemy = key != null ? config.Enemy(key) : null;
+                    var hours = enemy != null ? EnemyResolver.Hours(enemy, pool, moon, weather) : null;
+                    if (hours != null)
+                    {
+                        Windows[(int)pool][type] = (hours, key);
+                    }
                 }
             }
             Active = true;
@@ -82,7 +88,10 @@ namespace SpawnControl.Spawning
             Active = false;
             Moon = null;
             WeedBudget = null;
-            Windows.Clear();
+            foreach (var windows in Windows)
+            {
+                windows.Clear();
+            }
             ResetReport();
             for (var i = 0; i < Counters.Length; i++)
             {
@@ -107,10 +116,10 @@ namespace SpawnControl.Spawning
         /// <summary>The pool's spawns since landing, against its max_per_day.</summary>
         public static PoolDayCounter DayCounter(Pool pool) => DayCounters[(int)pool];
 
-        /// <summary>The enemy's clock window and key, or false when it may be drawn at any time.</summary>
-        public static bool TryGetWindow(EnemyType type, out TimeWindow window, out string key)
+        /// <summary>The enemy's clock window in the pool and its key, or false when it may be drawn there at any time.</summary>
+        public static bool TryGetWindow(Pool pool, EnemyType type, out TimeWindow window, out string key)
         {
-            if (type != null && Windows.TryGetValue(type, out var found))
+            if (type != null && Windows[(int)pool].TryGetValue(type, out var found))
             {
                 (window, key) = found;
                 return true;

@@ -122,8 +122,8 @@ The weather is the day's weather, decided in orbit before the lever is pulled an
 |---|---|
 | `power` | Power the enemy costs, from 0 to 10000 (decimals allowed). |
 | `max_per_day` | How many can spawn in a day, whole number from 0 to 10000. |
-| `hours` | `["HH:MM", "HH:MM"]`, 24-hour clock as the game shows it. The enemy is not drawn outside this window. The start is included, the end excluded. The window runs forward on the clock from the start to the end, across midnight when the end comes first, and the day starts at 06:00: `["22:00", "02:00"]` runs across midnight, `["18:00", "06:00"]` runs from 18:00 to the end of the day, `["18:00", "10:00"]` allows 06:00 to 10:00 and 18:00 onward. The window follows mods that change the length or number of hours. Inside enemies are checked at the time their vent opens, outside ones when their wave is drawn. An enemy rush still brings its enemy outside its hours, as it does when its weight is 0. Daytime enemies still leave at the game's time whatever their window. |
-| `inside`, `outside`, `daytime`, `weeds` | Weight rules of the enemy in that pool, see below. |
+| `hours` | `["HH:MM", "HH:MM"]`, 24-hour clock as the game shows it. The enemy is not drawn outside this window. The start is included, the end excluded. The window runs forward on the clock from the start to the end, across midnight when the end comes first, and the day starts at 06:00: `["22:00", "02:00"]` runs across midnight, `["18:00", "06:00"]` runs from 18:00 to the end of the day, `["18:00", "10:00"]` allows 06:00 to 10:00 and 18:00 onward. The window follows mods that change the length or number of hours. Inside enemies are checked at the time their vent opens, outside ones when their wave is drawn. An enemy rush still brings its enemy outside its hours, as it does when its weight is 0. Daytime enemies still leave at the game's time whatever their window. A pool block can set its own window, see [Hours per pool](#hours-per-pool). |
+| `inside`, `outside`, `daytime`, `weeds` | Weight rules and hours of the enemy in that pool, see below. |
 | `overrides` | `power`, `max_per_day` and `hours` for one weather, or for one moon on one weather, see below. |
 
 ### Overrides by weather
@@ -139,7 +139,7 @@ The weather is the day's weather, decided in orbit before the lever is pulled an
 }
 ```
 
-An override is keyed by a weather (`"weather"`) or by a moon on a weather (`"moon|weather"`), and takes `power`, `max_per_day` and `hours` with the same values as on the enemy. Each value is resolved on its own: the `"moon|weather"` override, else the `"weather"` override, else the enemy's own value, else the game's. In the example, on Titan during an eclipse the dog's maximum is 10 and its hours come from the eclipse override; on another eclipsed moon its maximum is 6; on any other day it is 2. An override can replace the hours but not remove them. Like the rest of the config, overrides follow the weather at landing.
+An override is keyed by a weather (`"weather"`) or by a moon on a weather (`"moon|weather"`), and takes `power`, `max_per_day` and `hours` with the same values as on the enemy. Each value is resolved on its own: the `"moon|weather"` override, else the `"weather"` override, else the enemy's own value, else the game's. In the example, on Titan during an eclipse the dog's maximum is 10 and its hours come from the eclipse override; on another eclipsed moon its maximum is 6; on any other day it is 2. An override can replace the hours but not remove them; a pool block can (see [Hours per pool](#hours-per-pool)). Like the rest of the config, overrides follow the weather at landing.
 
 ### Weight rules
 
@@ -149,6 +149,8 @@ An override is keyed by a weather (`"weather"`) or by a moon on a weather (`"moo
 | `interiors` | Inside pool only. Interior key to modifier. |
 | `weathers` | Every pool. Weather key to modifier. |
 | `combos` | Combo key to weight. Every pool takes `"moon|weather"`; the inside pool also takes `"moon|interior"` and `"moon|interior|weather"`. |
+| `hours` | The enemy's clock window in this pool, or `null` for any time. See [Hours per pool](#hours-per-pool). |
+| `overrides` | `"weather"` or `"moon|weather"` key to `{ "hours": ... }`. Only `hours` is allowed here. See [Hours per pool](#hours-per-pool). |
 
 A modifier is a string: `"=n"` sets the weight to n, `"+n"` adds n (n a whole number), `"xn"` multiplies by n (`"x1.5"`, `"x0.5"`) and rounds to the nearest whole number.
 
@@ -163,6 +165,32 @@ The game's own interior bonus (`increasedChanceInterior`) still applies on top w
 A weight above 0 for an enemy the game does not list in that pool adds it to the pool. Placing an enemy in a pool other than its own (an inside enemy outside, for example) requires StarlancerAIFix; without it the enemy is not added to that pool and the log says so. An enemy that spawns from mold (the Bush Wolf in vanilla) belongs to the `weeds` pool as well as its own. Enemies that need a nest (Old Birds) can be added to the `outside` and `inside` pools, not to `daytime` or `weeds`, which have no nests. Neither rule touches an enemy the game already lists in the pool.
 
 The game's lists are edited in place and never reordered: a removed enemy stays at weight 0, an added one goes at the end.
+
+### Hours per pool
+
+```json
+"lethal_company:mouthdog": {
+  "hours": ["18:00", "24:00"],
+  "outside": {
+    "hours": ["22:00", "06:00"],
+    "overrides": {
+      "lethal_company:eclipsed": { "hours": ["16:00", "08:00"] },
+      "lethal_company:titan|lethal_company:eclipsed": { "hours": null }
+    }
+  },
+  "inside": { "hours": null }
+}
+```
+
+A pool block takes `hours`, with the same values as the enemy's, and `overrides` keyed by a weather or by a moon on a weather, which take `hours` only (`power` and `max_per_day` stay in the enemy's own `overrides`). In a pool block, `"hours": null` means any time, even when the enemy has hours of its own. Setting only hours in a pool block changes no weight and adds the enemy to no pool.
+
+The window of an enemy in a pool is resolved in this order, the first value found winning, `null` included:
+
+1. the pool's `"moon|weather"` override, then its `"weather"` override, then the pool's `hours`;
+2. only when the pool sets none of them: the enemy's `"moon|weather"` override, then its `"weather"` override, then the enemy's `hours`;
+3. otherwise, any time.
+
+Any value set in the pool wins over every value set on the enemy. In the example, the dogs outside spawn from 22:00 on most days, from 16:00 (and before 08:00) on an eclipsed day, at any time on Titan during an eclipse; inside they spawn at any time; in the other pools they keep the enemy's 18:00 to 24:00. Like the rest of the config, this follows the weather at landing, and the window is checked for the pool of the draw: when its vent opens for the inside pool, when the wave is drawn for the pools outside.
 
 ### Old Birds inside
 
@@ -187,7 +215,7 @@ What still differs from outside: the model is large and can show through low cei
 
 ## Example: Titan by weather
 
-Titan with a fixed outside pool: few dogs on a normal night, the Angler on half the pool's weight in a blizzard, more dogs and Masked outside during an eclipse.
+Titan with a fixed outside pool: few dogs on a normal night, the Angler on half the pool's weight in a blizzard, more dogs and Masked outside during an eclipse. Outside, the dogs come out later on a normal night than in a blizzard or an eclipse; inside, they can spawn at any time.
 
 ```json
 {
@@ -209,9 +237,15 @@ Titan with a fixed outside pool: few dogs on a normal night, the Angler on half 
     "lethal_company:forestgiant": { "outside": { "moons": { "lethal_company:titan": 30 } } },
     "lethal_company:earth_leviathan": { "outside": { "moons": { "lethal_company:titan": 10 } } },
     "lethal_company:mouthdog": {
+      "inside": { "moons": { "lethal_company:titan": 5 } },
       "outside": {
         "moons": { "lethal_company:titan": 10 },
-        "combos": { "lethal_company:titan|lethal_company:eclipsed": 40 }
+        "combos": { "lethal_company:titan|lethal_company:eclipsed": 40 },
+        "hours": ["22:00", "06:00"],
+        "overrides": {
+          "weather_registry:blizzard": { "hours": ["18:00", "07:00"] },
+          "lethal_company:eclipsed": { "hours": ["16:00", "08:00"] }
+        }
       },
       "overrides": {
         "lethal_company:titan|lethal_company:eclipsed": { "max_per_day": 8 }
@@ -231,4 +265,6 @@ Titan with a fixed outside pool: few dogs on a normal night, the Angler on half 
 - On a normal night the dogs weigh 10 against 40 for the giant and the leviathan.
 - In a blizzard the combo gives the Angler 50, as much as the three others together: half the pool's weight (the game's time curves still apply when it draws). On any other weather the Angler has no weight on Titan.
 - During an eclipse the combos give the dogs 40 and add the Masked; the weather block raises the outside budget and the draws per wave, and caps the pool at 12 enemies for the day; the override lets 8 dogs spawn that day.
-- The Masked is an inside enemy: placing it outside needs StarlancerAIFix. The Angler and the blizzard come from mods (`beacon_angler`, WeatherRegistry); the discovery file lists the keys installed in your profile.
+- The dogs' hours are set in their outside pool block, so they only apply to dogs drawn outside, on every moon where dogs spawn outside (the weights above are Titan's only). On a normal night they spawn from 22:00 to the end of the day. In a blizzard, from 18:00, and during an eclipse from 16:00. Since the day starts at 06:00, an end before the start also opens the morning: 06:00 to 07:00 in a blizzard, 06:00 to 08:00 during an eclipse.
+- The dogs also spawn inside on Titan, at any time: their inside block sets no hours and the enemy has none. Writing `"hours": null` in the inside block would keep it so even if hours were added to the enemy itself.
+- The Masked is an inside enemy, the dog an outside one: placing them in the other pool needs StarlancerAIFix. The Angler and the blizzard come from mods (`beacon_angler`, WeatherRegistry); the discovery file lists the keys installed in your profile.
