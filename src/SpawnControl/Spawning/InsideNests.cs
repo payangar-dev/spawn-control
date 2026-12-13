@@ -436,30 +436,59 @@ namespace SpawnControl.Spawning
                     AgentType = agent != null ? agent.agentTypeID : 0,
                     // The areas the enemy walks (EnemyAI.GetAINodes: its agent's mask, cut down by its size limit).
                     AreaMask = roundManager.GetLayermaskForEnemySizeLimit(canonical, agent != null, agent != null ? agent.areaMask : -1) & ~DuctAreas,
-                    Limits = new NestSpotLimits { Radius = new Vector2(bounds.extents.x, bounds.extents.z).magnitude },
+                    // Distances are measured from the pivot: the circle covers a footprint offset from it too.
+                    Limits = new NestSpotLimits { Radius = new Vector2(bounds.center.x, bounds.center.z).magnitude + new Vector2(bounds.extents.x, bounds.extents.z).magnitude },
                 };
             }
 
-            /// <summary>Bounds of the prefab's meshes in the prefab root's space.</summary>
+            /// <summary>
+            /// Bounds of the meshes the prefab draws, in the frame of a nest spawned at the origin with no rotation:
+            /// the root's position and rotation are replaced at spawn, its scale is kept (Object.Instantiate).
+            /// </summary>
             private static Bounds? MeshBounds(GameObject prefab)
             {
-                var toRoot = prefab.transform.worldToLocalMatrix;
+                var root = prefab.transform;
+                // Into the root's local space, then its local scale: a parent the prefab may sit under is not spawned.
+                var toNest = Matrix4x4.Scale(root.localScale) * root.worldToLocalMatrix;
                 Bounds? bounds = null;
-                foreach (var filter in prefab.GetComponentsInChildren<MeshFilter>(true))
+                foreach (var renderer in prefab.GetComponentsInChildren<MeshRenderer>(true))
                 {
-                    if (filter.sharedMesh != null)
+                    var filter = renderer.GetComponent<MeshFilter>();
+                    var mesh = filter != null ? filter.sharedMesh : null;
+                    if (mesh != null && Draws(renderer, root))
                     {
-                        bounds = Encapsulate(bounds, toRoot * filter.transform.localToWorldMatrix, filter.sharedMesh.bounds);
+                        bounds = Encapsulate(bounds, toNest * renderer.transform.localToWorldMatrix, mesh.bounds);
                     }
                 }
                 foreach (var skinned in prefab.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                 {
-                    if (skinned.sharedMesh != null)
+                    if (skinned.sharedMesh != null && Draws(skinned, root))
                     {
-                        bounds = Encapsulate(bounds, toRoot * skinned.transform.localToWorldMatrix, skinned.sharedMesh.bounds);
+                        bounds = Encapsulate(bounds, toNest * skinned.transform.localToWorldMatrix, skinned.sharedMesh.bounds);
                     }
                 }
                 return bounds;
+            }
+
+            /// <summary>
+            /// Whether a renderer shows anything once spawned: enabled, with a material, on an active object. Leaves out
+            /// collider helpers with their renderer off and trigger volumes with no material, such as the 12 m sphere of a
+            /// JLL lightning rod some modded Old Bird nests carry.
+            /// </summary>
+            private static bool Draws(Renderer renderer, Transform root)
+            {
+                if (!renderer.enabled || !renderer.sharedMaterials.Any(m => m != null))
+                {
+                    return false;
+                }
+                for (var t = renderer.transform; t != null; t = t == root ? null : t.parent)
+                {
+                    if (!t.gameObject.activeSelf)
+                    {
+                        return false;
+                    }
+                }
+                return true;
             }
 
             private static Bounds Encapsulate(Bounds? bounds, Matrix4x4 matrix, Bounds local)

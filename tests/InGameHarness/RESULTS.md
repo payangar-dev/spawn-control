@@ -1,5 +1,52 @@
 # Résultats des tests en jeu (v1)
 
+## 13 décembre 2026 : Old Birds à l'intérieur (commit aa317c2)
+
+Même profil, avec SpawnControl 1.0.0 (a9acea5) installé pour jouer et Reiko88-Lazarus ajouté le matin même. Scénario `d-oldbirds-inside` : Titan, Grand Armory imposé (`magicwesleysmod:grandarmoryflowbackup`), budget intérieur 30, 2 à 4 tirages par vague, Old Bird vanilla et les trois variantes de TrueBotalion (Lightning Vulture, Radhawk, Yield Bird) à 300 dans le pool intérieur. 4 lancements.
+
+**Bilan : quand un nid intérieur est posé, l'Old Bird s'y réveille et reste à l'intérieur, au sol ; mais Grand Armory n'offre presque aucune place au nid.** Aux lancements 1 et 2, un nid a été posé sur les 4 ou 5 prévus, et un Old Bird sorti d'une bouche s'y est réveillé, puis est resté vivant, à l'intérieur et au sol jusqu'au départ du vaisseau. Au lancement 4, sur le build final, aucun des 5 nids prévus n'a trouvé de place : les deux vérifications « au moins un nid » et « au moins un réveil à l'intérieur » échouent, le reste passe. `c-days` ne régresse pas. Deux bugs du mod dans la mesure du modèle du nid et un défaut du harnais ont été trouvés et corrigés.
+
+| # | Build | Scénario | Résultat | Remarque |
+|---|---|---|---|---|
+| 1 | aa317c2 | d-oldbirds-inside | 27 PASS, 80 FAIL | Les 80 échecs viennent du harnais (voir plus bas). Côté mod : 1 nid posé sur 4 prévus (Radhawk), Radhawk réveillé dessus à 09:36. Lightning Vulture et Yield Bird : aucun nid, modèle mesuré à 12,3 × 12,3 m. |
+| 2 | mesure corrigée | d-oldbirds-inside | 31 PASS, 0 FAIL | 1 nid posé sur 5 prévus (Lightning Vulture), Lightning Vulture réveillé dessus à 15:22. |
+| 3 | mesure corrigée | c-days, 2 jours + 2e lobby | 116 PASS, 0 FAIL | Aucune régression. |
+| 4 | final (relecture) | d-oldbirds-inside | 27 PASS, 2 FAIL | 0 nid posé sur 5 prévus (Old Bird 2, Lightning Vulture 1, Yield Bird 2), donc aucun Old Bird à l'intérieur. Un Yield Bird sorti dehors à 19:00 n'a pas touché aux nids intérieurs. |
+
+Le build final ajoute au lancement 2 les corrections de la relecture du code : le rayon autour du nid compte le décalage entre le centre du modèle et son point de pose, et la mesure ignore l'échelle d'un éventuel parent du prefab (sans effet ici, ces prefabs n'en ont pas). Le rayon ne joue que dans deux des refus, « trop peu de sol autour » et « près d'une porte », peu nombreux au lancement 4 (4 à 9 et 0 à 1 par monstre). Le 0 vient donc surtout du plan tiré ce jour-là. C'est une inférence : rien ne permet de rejouer la même graine.
+
+Journaux : `runs/20261213-*.log` (non versionnés).
+
+### Ce que montrent les vérifications
+
+- **Nids posés à l'atterrissage** : tous sur la navmesh intérieure, à l'intérieur, et seulement pour les monstres du scénario. Lancement 1 : Radhawk en (108,4 ; -219,6 ; 155,5). Lancement 2 : Lightning Vulture en (207,1 ; -219,6 ; 20,8). Lancement 4 : aucun. Sur 60 essais par nid, les refus sont surtout « sol pas plat » (20 à 39), « pas atteignable depuis l'entrée principale » (9 à 34) et « pas de navmesh pour le monstre » (6 à 22). Le modèle mesure 5,7 à 6,5 m de long et 9 à 14 m de haut.
+- **Réveil** (lancements 1 et 2) : le monstre à nid sorti d'une bouche prend le nid intérieur. Il est téléporté à la position exacte du nid (`destroying nest object` dans le log du jeu). Après son `Start`, il est vivant, `isOutside` est à faux et il est plus près d'un nœud intérieur que d'un nœud extérieur. À chaque vague suivante, il est toujours vivant, à l'intérieur et hors de l'état de vol (7 vagues au lancement 1, 4 au lancement 2).
+- **Pas de vol** : aucun passage à l'état de vol vu. Aucune recherche ne s'est terminée à l'intérieur pendant la journée (temps ×10, environ 1,9 minute réelle), donc le prefix qui retire le décollage n'a pas été atteint. L'absence de vol est observée ; le blocage lui-même ne l'est pas.
+- **Nids extérieurs** : Titan n'en a prévu aucun ces trois jours (0 avant et 0 après la pose des nids intérieurs). « Aucun nid extérieur pris » passe, mais le tri par côté n'a jamais eu de nid extérieur à écarter.
+- **Plus de nid libre** : une fois chaque nid intérieur promis, l'hôte met le monstre à 0 le temps du tirage. C'est vu à chaque ouverture de bouche (21 fois par monstre sans nid aux lancements 2 et 4), et aucun monstre à nid n'a été retiré faute de nid.
+- Poids 300 des quatre monstres ajoutés en fin de liste intérieure, budget 30, minimum et maximum par vague, valeurs remises en fin de journée, aucune erreur de SpawnControl.
+
+### À décider
+
+Sur Grand Armory, la pose réussit au mieux pour un nid sur quatre ou cinq, et parfois pour aucun. Les monstres sans nid ne sortent alors jamais à l'intérieur, et la config ne le montre que dans le log. Trois pistes : accepter (c'est documenté, « un petit intérieur peut n'avoir aucune place ») ; assouplir les règles qui refusent le plus (tolérance de sol plat, accessibilité depuis l'entrée principale) ; ou ajouter au scénario un intérieur plus vaste pour séparer ce qui vient de l'intérieur de ce qui vient des règles.
+
+### Bugs du mod trouvés et corrigés
+
+La taille du modèle du nid, qui décide de la place qu'il lui faut, était mal mesurée (`InsideNests.NestModel.MeshBounds`) :
+
+1. **Maillages invisibles comptés.** Toute `MeshFilter` du prefab comptait, même sans rendu. Les nids de Lightning Vulture et de Yield Bird portent un paratonnerre JLL (`JLightningRod`), une sphère déclencheur d'environ 12 m de diamètre dont le `MeshRenderer` est actif mais sans matériau, donc invisible. Elle portait l'empreinte à 12,3 × 12,3 m, et aucun de ces deux nids ne trouvait de place (lancement 1). Lu dans le bundle `tazgmondsoldbirdvarients.lethalbundle`. Désormais, seuls comptent les renderers actifs, avec au moins un matériau, sur un objet actif.
+2. **Échelle de la racine oubliée.** La boîte était calculée dans l'espace local de la racine du prefab, donc sans son échelle, alors que `Object.Instantiate` la garde. Les nids d'Old Bird (vanilla et variantes) ont une racine à l'échelle 1,39 : le modèle réel est 1,39 fois plus grand que la mesure. Radhawk mesurait 4,7 × 2,8 m et 7,2 m de haut au lancement 1, et mesure 6,5 × 3,9 m et 10 m avec la correction. La boîte est maintenant mesurée dans le repère d'un nid posé à l'origine, avec l'échelle de la racine.
+
+Ce code dépend de Unity : pas de test unitaire possible. Vérifié au lancement 2 : Lightning Vulture mesuré 6,5 × 3,9 m, un nid posé, réveil à l'intérieur.
+
+### Correction du harnais
+
+La vérification des poids à l'ouverture d'une bouche n'admettait qu'un seul écart : un monstre mis à 0 hors de sa plage horaire. Or le mod met aussi à 0, le temps du tirage, un monstre à nid dont tous les nids intérieurs sont promis : ce sont les 80 échecs du lancement 1. Le harnais calcule maintenant lui-même les nids intérieurs libres (nids intérieurs du type, moins les bouches qui en attendent un, moins les monstres sortis qui n'ont pas encore pris leur nid). Il attend 0 quand il n'en reste aucun, et le poids inchangé sinon.
+
+### Profil et machine
+
+Trois appels de `run-guarded.sh` : lancement 1, lancements 2 et 3, lancement 4. Chacun a eu sa copie dans `lethal/cache/snapshot-20261213-harness-<n>/` (profil : 3215 fichiers et 397 dossiers ; LocalLow : 78 fichiers et 10 dossiers). Après chaque appel, 165 fichiers du profil et 11 de LocalLow ont été remis ou retirés, et la comparaison avec la copie de l'appel a donné 0 différence. Avant de prendre la troisième copie, la comparaison avec la copie d'avant le lancement 1 avait elle aussi donné 0 différence. En place : SpawnControl 1.0.0 (a9acea5) avec son `spawn-control.json` (identique à celui du dossier du modpack) et son `payangar.spawncontrol.cfg`, Reiko88-Lazarus, et `me.biodiversity.rock.cfg` dans sa version de 10:23 (`Titan:0`, MD5 `7b854824d08dec441eb1d3e9855b04b3`). Aucun fichier `SpawnControlHarness` ne reste, `mods.yml` n'a pas été touché, et les trois copies ont été supprimées. Steam tournait déjà et n'a pas été arrêté.
+
 ## 12 décembre 2026 : réglages par météo et maximum par jour (commit 7462fc5)
 
 Même profil, auquel une autre session avait ajouté SpawnControl 1.0.0 (a9acea5) pour jouer, avec la config du modpack (21 lunes). Build testé : branche `v1` après 7462fc5, avec les corrections du harnais ci-dessous. 5 lancements.

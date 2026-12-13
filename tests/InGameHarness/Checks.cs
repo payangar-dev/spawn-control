@@ -119,6 +119,7 @@ namespace SpawnControl.InGameHarness
             outsideNestsBefore = 0;
             nestsAtStart = null;
             InsideBirds.Clear();
+            StartedNestEnemies.Clear();
             insideBirdSpawns = 0;
             searchesEndedInside = 0;
         }
@@ -703,6 +704,9 @@ namespace SpawnControl.InGameHarness
 
         private static int insideBirdSpawns;
 
+        /// <summary>Nest enemies whose EnemyAI.Start ran today: the others have not taken their nest yet.</summary>
+        private static readonly HashSet<EnemyAI> StartedNestEnemies = new HashSet<EnemyAI>();
+
         private static int searchesEndedInside;
 
         private static bool IsNestEnemy(EnemyType type) =>
@@ -718,6 +722,19 @@ namespace SpawnControl.InGameHarness
             }
             float Closest(Vector3[] points) => points.Length == 0 ? float.PositiveInfinity : points.Min(p => (p - position).sqrMagnitude);
             return Closest(nodes.Value.inside) < Closest(nodes.Value.outside);
+        }
+
+        /// <summary>
+        /// Inside nests of an enemy not yet promised: minus the vents holding one waiting to spawn and the ones spawned
+        /// inside whose Start (where they take their nest) has not run yet.
+        /// </summary>
+        private static int FreeInsideNests(RoundManager roundManager, string key)
+        {
+            bool Is(EnemyType type) => type != null && Keys.Comparer.Equals(Keys.Enemy(type), key);
+            var free = Nests(roundManager, Is, inside: true).Count;
+            free -= roundManager.allEnemyVents.Count(v => v != null && v.occupied && Is(v.enemyType));
+            free -= roundManager.SpawnedEnemies.Count(e => e != null && Is(e.enemyType) && !StartedNestEnemies.Contains(e) && IsInside(e.transform.position));
+            return free;
         }
 
         private static List<EnemyAINestSpawnObject> Nests(RoundManager roundManager, Func<EnemyType, bool> type, bool inside) =>
@@ -770,6 +787,7 @@ namespace SpawnControl.InGameHarness
                 return;
             }
             var type = __instance.enemyType;
+            StartedNestEnemies.Add(__instance);
             nestsAtStart = (Nests(RoundManager.Instance, t => t == type, true).Count, Nests(RoundManager.Instance, t => t == type, false).Count, IsInside(__instance.transform.position));
         });
 
@@ -988,8 +1006,8 @@ namespace SpawnControl.InGameHarness
         }
 
         /// <summary>
-        /// Compares the pool's weights before and after SpawnControl's prefix: the only change allowed is an enemy with
-        /// a clock window set to 0 while out of its window.
+        /// Compares the pool's weights before and after SpawnControl's prefix: the only changes allowed are an enemy with
+        /// a clock window set to 0 while out of its window, and an inside nest enemy set to 0 with no inside nest left.
         /// </summary>
         private static void CheckHidden(int pool, List<SpawnableEnemyWithRarity> list, int[] before, float dayTime, string moment)
         {
@@ -1009,11 +1027,18 @@ namespace SpawnControl.InGameHarness
                 var window = default(ClockWindow);
                 var hasWindow = !Scenario.Neutral && windows.TryGetValue(key, out window);
                 var outOfHours = hasWindow && !window.Contains(minute);
-                var expected = outOfHours ? 0 : before[i];
+                // An inside nest enemy with every inside nest promised is kept out of the draw (it would remove itself).
+                var nestless = pool == Inside && Keys.Canonical(entry.enemyType).requireNestObjectsToSpawn && IsNestEnemy(entry.enemyType)
+                    && FreeInsideNests(RoundManager.Instance, key) <= 0;
+                var expected = outOfHours || nestless ? 0 : before[i];
                 var what = $"{PoolNames[pool]} {key} at {ClockWindow.Text(minute)} ({moment}): weight {before[i]} -> {entry.rarity}";
                 if (entry.rarity != expected)
                 {
-                    Report.Fail($"{Day}: {what}, expected {expected}{(hasWindow ? (outOfHours ? " (out of its hours)" : " (in its hours)") : "")}");
+                    Report.Fail($"{Day}: {what}, expected {expected}{(nestless ? " (no inside nest left)" : hasWindow ? (outOfHours ? " (out of its hours)" : " (in its hours)") : "")}");
+                }
+                else if (nestless && before[i] > 0)
+                {
+                    Report.Tally($"{PoolNames[pool]} {key} hidden with no inside nest left");
                 }
                 else if (hasWindow && before[i] > 0)
                 {
