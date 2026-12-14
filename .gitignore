@@ -1,3 +1,9 @@
 bin/
 obj/
 *.user
+.vs/
+artifacts/
+spike/runs/*.log
+tests/InGameHarness/runs/*.log
+tests/InGameHarness/runs/*.txt
+tests/InGameHarness/runs/*.json

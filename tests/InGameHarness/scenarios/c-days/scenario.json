@@ -1,0 +1,79 @@
+{
+  "name": "c-days",
+  "moon": "lethal_company:experimentation",
+  "weather": "Cloudy",
+  "mold_iterations": 40,
+  "time_speed": 10,
+  "days": 2,
+  "expect": {
+    "interiors": {
+      "lethal_company:facility": 0,
+      "lethal_company:mansion": 100
+    },
+    "power": {
+      "inside": 12,
+      "outside": 9,
+      "daytime": 15
+    },
+    "weeds_power": 6,
+    "wave_interval_hours": 1,
+    "per_wave": {
+      "inside": [
+        2,
+        3
+      ],
+      "outside": [
+        1,
+        2
+      ],
+      "daytime": [
+        1,
+        2
+      ]
+    },
+    "weights": {
+      "inside": {
+        "lethal_company:hoarding_bug": 100,
+        "lethal_company:flowerman": 33,
+        "lethal_company:crawler": 16
+      },
+      "outside": {
+        "lethal_company:mouthdog": 60,
+        "lethal_company:earth_leviathan": 0
+      },
+      "daytime": {
+        "lethal_company:manticoil": 77
+      },
+      "weeds": {
+        "lethal_company:bush_wolf": 55
+      }
+    },
+    "exclusive": [
+      "daytime"
+    ],
+    "forced_enemy": {
+      "enemy": "lethal_company:hoarding_bug",
+      "chance": 0.3
+    },
+    "enemy_values": {
+      "lethal_company:flowerman": {
+        "power": 2,
+        "max": 1
+      }
+    },
+    "hours": {
+      "lethal_company:crawler": [
+        "12:00",
+        "24:00"
+      ],
+      "lethal_company:mouthdog": [
+        "06:00",
+        "12:00"
+      ]
+    },
+    "max_spawns": {
+      "lethal_company:flowerman": 1
+    }
+  },
+  "second_lobby_days": 1
+}

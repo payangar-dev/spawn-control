@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Test-only BepInEx plugin that plays the game unattended and checks SpawnControl from inside it.
+    Never shipped: the Thunderstore package only takes the SpawnControl outputs (see src/SpawnControl/SpawnControl.csproj).
+    See README.md in this folder.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>SpawnControl.InGameHarness</AssemblyName>
+    <RootNamespace>SpawnControl.InGameHarness</RootNamespace>
+  </PropertyGroup>
+
+  <!-- Paths come from Directory.Build.props, as for the plugin. -->
+  <ItemGroup>
+    <Reference Include="$(GameManagedDir)\Assembly-CSharp.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\DunGen.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\Unity.Netcode.Runtime.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\UnityEngine.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\UnityEngine.AIModule.dll" Private="false" />
+    <Reference Include="$(GameManagedDir)\UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\core\BepInEx.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\core\0Harmony.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.interfaces.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\plugins\mrov-WeatherRegistry\WeatherRegistry.dll" Private="false" />
+  </ItemGroup>
+</Project>

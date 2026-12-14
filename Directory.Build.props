@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup>
+    <Version>1.2.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <!--
+    Machine-specific paths. Override them with -p:Name=value, an environment variable
+    of the same name, or a git-ignored Directory.Build.props.user next to this file.
+  -->
+  <Import Project="$(MSBuildThisFileDirectory)Directory.Build.props.user" Condition="Exists('$(MSBuildThisFileDirectory)Directory.Build.props.user')" />
+
+  <PropertyGroup>
+    <!-- Game install folder (the one holding "Lethal Company.exe"). -->
+    <LethalCompanyDir Condition="'$(LethalCompanyDir)' == ''">C:\Program Files (x86)\Steam\steamapps\common\Lethal Company</LethalCompanyDir>
+    <GameManagedDir Condition="'$(GameManagedDir)' == ''">$(LethalCompanyDir)\Lethal Company_Data\Managed</GameManagedDir>
+    <!-- BepInEx folder of a mod manager profile that has the dependencies installed. -->
+    <BepInExProfileDir Condition="'$(BepInExProfileDir)' == ''">$(APPDATA)\Thunderstore Mod Manager\DataFolder\LethalCompany\profiles\Default\BepInEx</BepInExProfileDir>
+  </PropertyGroup>
+</Project>
