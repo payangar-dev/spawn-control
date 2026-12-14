@@ -224,6 +224,10 @@ Rien de ce qui suit n'a pu être vérifié par les tests en jeu, qui tournent en
 - Réglages d'un monstre par intérieur : couverts par les tests unitaires seulement ; aucun scénario en jeu ne règle encore une surcharge par intérieur.
 - Réglages selon la météo et maximum par jour : vérifiés en jeu sur une seule météo moddée et pour le seul pool intérieur ; les modificateurs et combos de météo du pool intérieur ne sont couverts que par les tests unitaires. Le maximum par jour compte les bouches remplies pour un groupe (observé : 5 bouches pour un LightBat), pas les monstres qu'un monstre fait apparaître lui-même en sortant (12 LightBat sont sortis de ces 5 bouches).
 
+## À trancher
+
+- Ordre de priorité entre intérieur et météo : les surcharges d'un monstre (`overrides`) placent `lune|intérieur` avant `lune|météo`, comme demandé le 13 décembre ; les combos de poids font l'inverse (`lune|intérieur|météo` > `lune|météo` > `lune|intérieur`, validé le 12). Garder la différence, ou aligner les deux, et sur quel ordre : question posée à Pierre, sans réponse au 14 décembre.
+
 ## Hors v1
 
 - Éditeur web de la config : en v1, elle s'écrit à la main, avec le relevé et `docs/CONFIG.md`.
