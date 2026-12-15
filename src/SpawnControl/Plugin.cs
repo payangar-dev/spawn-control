@@ -1,15 +1,18 @@
 using System;
 using BepInEx;
+using Dawn;
 using HarmonyLib;
 using SpawnControl.Content;
 using SpawnControl.Core;
+using SpawnControl.Landing;
 using SpawnControl.Network;
+using SpawnControl.Patches;
 
 namespace SpawnControl
 {
     [BepInPlugin(Guid, Name, PluginVersion.Value)]
     [BepInDependency(Dependencies.DawnLib)]
-    [BepInDependency(Dependencies.WeatherRegistry, BepInDependency.DependencyFlags.SoftDependency)]
+    [BepInDependency(Dependencies.WeatherRegistry)]
     [BepInDependency(Dependencies.LethalLevelLoader, BepInDependency.DependencyFlags.SoftDependency)]
     [BepInDependency(Dependencies.StarlancerAIFix, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
@@ -51,6 +54,9 @@ namespace SpawnControl
             // Read now so that config errors show in the log at startup; read again each time the lever is pulled.
             ConfigStore.Refresh();
             Harmony.PatchAll(typeof(Plugin).Assembly);
+            WeatherRegistryCompat.OnSetupFinished(WeatherCandidates.OnSetupFinished);
+            // Frozen once per process, in the first lobby, after every Terminal.Start patch (see LandingPatches).
+            LethalContent.Weathers.OnFreeze += LandingPatches.AfterDawnLibWeathersFrozen;
             if (Dependencies.IsLoaded(Dependencies.LethalLevelLoader))
             {
                 try

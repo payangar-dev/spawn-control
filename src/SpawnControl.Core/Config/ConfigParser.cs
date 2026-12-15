@@ -224,6 +224,12 @@ namespace SpawnControl.Core
                         case "interiors":
                             moon.Interiors = ReadInteriorTable(value);
                             break;
+                        case "weather_candidates" when weatherBlock:
+                            Error(value, "weather candidates do not depend on the weather: set \"weather_candidates\" on the moon itself.");
+                            break;
+                        case "weather_candidates":
+                            moon.WeatherCandidates = ReadWeatherCandidates(value);
+                            break;
                         case "weathers" when weatherBlock:
                             Error(value, "weather blocks do not nest: a weather block only takes wave_interval_hours, forced_enemy and pools.");
                             break;
@@ -256,6 +262,39 @@ namespace SpawnControl.Core
                     Error(token, "at least one interior needs a weight above 0, otherwise the game picks any interior at random.");
                 }
                 return table;
+            }
+
+            /// <summary>"weather_candidates": weather keys through the aliases, clear weather left out (it always stays possible).</summary>
+            private IReadOnlyList<string>? ReadWeatherCandidates(JToken token)
+            {
+                if (!(token is JArray array))
+                {
+                    Error(token, "\"weather_candidates\" must be an array of weather keys, [] for clear weather only.");
+                    return null;
+                }
+                var result = new List<string>();
+                foreach (var item in array)
+                {
+                    var key = TrimmedString(item);
+                    if (string.IsNullOrEmpty(key) || key == ContentKeys.AnyMoon || key!.IndexOf(ContentKeys.ComboSeparator) >= 0)
+                    {
+                        Error(item, "expected a weather key, without \"*\" or \"|\".");
+                        continue;
+                    }
+                    key = Aliases.Resolve(aliases, key);
+                    if (ContentKeys.Comparer.Equals(key, ContentKeys.ClearWeather))
+                    {
+                        Warning(item, "clear weather is always possible: listing it changes nothing.");
+                        continue;
+                    }
+                    if (result.Contains(key, ContentKeys.Comparer))
+                    {
+                        Error(item, $"\"{key}\" is listed twice (keys ignore case and go through aliases).");
+                        continue;
+                    }
+                    result.Add(key);
+                }
+                return result;
             }
 
             private ForcedEnemySetting? ReadForcedEnemy(JToken token)

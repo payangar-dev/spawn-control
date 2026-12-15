@@ -38,6 +38,12 @@ namespace SpawnControl.Core
         /// <summary>Interior key to weight. Null keeps the game's interiors; otherwise only the listed ones can appear. Always null in a weather block.</summary>
         public IReadOnlyDictionary<string, int>? Interiors { get; internal set; }
 
+        /// <summary>
+        /// Weather keys the moon can draw, besides clear weather, which stays possible (and is never listed here). Null
+        /// keeps the game's list; empty: clear weather only. Always null in a weather block. See <see cref="WeatherListPlanner"/>.
+        /// </summary>
+        public IReadOnlyList<string>? WeatherCandidates { get; internal set; }
+
         /// <summary>Whole game hours between two spawn waves. Null keeps the game's interval.</summary>
         public int? WaveIntervalHours { get; internal set; }
 

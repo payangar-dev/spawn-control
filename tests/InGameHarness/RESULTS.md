@@ -1,5 +1,30 @@
 # Résultats des tests en jeu (v1)
 
+## 15 décembre 2026 : météos candidates et relevé dans le lobby (version 1.3.0)
+
+Profil `v81 - immersion`, hôte seul, par `run-guarded.sh` : `e-weather-candidates` (2 jours sur Offense, puis 1 jour dans un deuxième lobby) et `a-neutral`. Config du scénario : Offense avec `lethal_company:rolling_ground_fog` (Dust Clouds), `lethal_company:eclipsed` et `weather_registry:heatwave`.
+
+### Ce que montrent les vérifications
+
+- `e-weather-candidates` : 46 PASS, 0 FAIL. `a-neutral` : 30 PASS, 0 FAIL. Aucun avertissement ni erreur de SpawnControl.
+- Liste d'Offense écrite à chaque lobby après la reconstruction de WeatherRegistry : entrées gardées avec leurs valeurs, Dust Clouds ajoutée avec les valeurs par défaut de WeatherRegistry (0/0, aucune lune ne l'a), aucune entrée en double, listes des autres lunes intactes.
+- Tirage de WeatherRegistry pour Offense : temps clair 25,6 %, Eclipsed 25,6 %, Dust Clouds 25,6 %, Heatwave 23,1 %, rien d'autre. Les 7 météos tirées ou vues à l'atterrissage sur Offense sont toutes candidates ou claires, dont **Dust Clouds au premier jour du deuxième lobby**.
+- Listes remises au menu, et aucune liste du mod en place quand WeatherRegistry reconstruit au deuxième lobby : il les reconstruit comme au premier, sans Dust Clouds.
+- Relevé écrit dans le premier lobby, avant tout atterrissage. Hook d'atterrissage de SpawnControl : 0,05 s au premier atterrissage (14,6 s avant la correction, spike du même jour), 0,00 s ensuite.
+
+### Spike du même jour (sonde jetable, non commitée)
+
+Au moment de `SetupFinished`, au premier lobby, DawnLib connaît les météos vanilla mais pas celles de WeatherRegistry (6 entrées dans son registre, 22 au lobby suivant). Il les enregistre 0,1 s plus tard, après tous les postfix Harmony de `Terminal.Start`. WeatherRegistry garde Dust Clouds ajoutée à Offense quand il reconstruit les listes au deuxième lobby. Le premier atterrissage arrêtait le jeu 14,6 s dans `RefreshEnemiesList`, dont 14,5 s pour le relevé.
+
+### Ce que ces tests ne couvrent pas
+
+- Le côté client : listes écrites depuis la config de l'hôte, mêmes valeurs à l'atterrissage, et un joueur qui rejoint pendant l'écriture du relevé au premier lobby.
+- Les deux corrections de relecture faites après ce lancement (nom de la méthode de préparation, recherche LethalLib mise en cache) ne changent pas le comportement observé.
+
+### Profil et machine
+
+Profil et LocalLow identiques à la copie prise avant les lancements (0 différence, tailles, dates et MD5).
+
 ## 13 décembre 2026 : Old Birds à l'intérieur (commit aa317c2)
 
 Même profil, avec SpawnControl 1.0.0 (a9acea5) installé pour jouer et Reiko88-Lazarus ajouté le matin même. Scénario `d-oldbirds-inside` : Titan, Grand Armory imposé (`magicwesleysmod:grandarmoryflowbackup`), budget intérieur 30, 2 à 4 tirages par vague, Old Bird vanilla et les trois variantes de TrueBotalion (Lightning Vulture, Radhawk, Yield Bird) à 300 dans le pool intérieur. 4 lancements.

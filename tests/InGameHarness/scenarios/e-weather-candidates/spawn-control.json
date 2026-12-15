@@ -1,0 +1,9 @@
+{
+  "schema": "spawn-control",
+  "schema_version": 1,
+  "moons": {
+    "lethal_company:offense": {
+      "weather_candidates": ["lethal_company:rolling_ground_fog", "lethal_company:eclipsed", "weather_registry:heatwave"]
+    }
+  }
+}

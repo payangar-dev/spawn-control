@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using BepInEx;
 using HarmonyLib;
 using Unity.Netcode;
 using UnityEngine;
@@ -65,6 +68,12 @@ namespace SpawnControl.InGameHarness
 
         private static readonly Dictionary<string, int> Spawns = new Dictionary<string, int>(Keys.Comparer);
 
+        /// <summary>SpawnControl's RefreshEnemiesList postfix, timed between the harness's postfixes around it.</summary>
+        private static readonly Stopwatch ApplyTimer = new Stopwatch();
+
+        /// <summary>The landing hook took 14.6 s when it wrote the discovery file on a large profile; it takes well under a second otherwise.</summary>
+        private const double MaxApplySeconds = 5;
+
         private sealed class Wave
         {
             public bool Open;
@@ -94,6 +103,16 @@ namespace SpawnControl.InGameHarness
             Scenario = scenario;
             windows = (scenario.Expect.Hours ?? new Dictionary<string, string[]>())
                 .ToDictionary(h => h.Key, h => ClockWindow.Parse(h.Value), Keys.Comparer);
+        }
+
+        /// <summary>
+        /// Host, first lobby ready: SpawnControl wrote its discovery file in the lobby, before any landing (the runs start
+        /// without one: run-scenario.sh refuses a profile that has it).
+        /// </summary>
+        public static void CheckDiscoveryWritten()
+        {
+            var path = Path.Combine(Paths.ConfigPath, "spawn-control.discovery.json");
+            Report.Check(File.Exists(path), "the discovery file is written in the first lobby, before any landing", "no " + path);
         }
 
         public static void StartDay(int lobby, int day)
@@ -137,8 +156,10 @@ namespace SpawnControl.InGameHarness
             if (dayBaseline != null)
             {
                 Report.Info($"{Day}: RefreshEnemiesList called again during the day.");
+                ApplyTimer.Restart();
                 return;
             }
+            WeatherChecks.RecordLanding(__instance.currentLevel);
             dayBaseline = Snapshot.Take(__instance, false);
             Report.Info($"{Day}: landing on {Keys.Moon(__instance.currentLevel)}, weather {__instance.currentLevel.currentWeather}, game lists before SpawnControl: {Lists(__instance)}");
             if (firstBaseline == null)
@@ -153,6 +174,7 @@ namespace SpawnControl.InGameHarness
                     Report.Info($"{Day}: the game's values at landing differ from the first landing in {drift.Count} field(s) (other mods or the game): {Report.Join(drift)}");
                 }
             }
+            ApplyTimer.Restart();
         });
 
         [HarmonyPatch(typeof(RoundManager), "RefreshEnemiesList")]
@@ -161,6 +183,8 @@ namespace SpawnControl.InGameHarness
         [HarmonyAfter(SpawnControlId)]
         private static void AfterApply(RoundManager __instance) => Guard("after landing", () =>
         {
+            var seconds = ApplyTimer.Elapsed.TotalSeconds;
+            Report.Check(seconds < MaxApplySeconds, $"{Day}: SpawnControl's landing hook took {seconds:0.00} s, under {MaxApplySeconds} s (the discovery file is never written at landing)");
             Landed = true;
             var after = Snapshot.Take(__instance, true);
             var changes = landingState.ChangesSinceCapture();

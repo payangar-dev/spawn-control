@@ -49,6 +49,15 @@ namespace SpawnControl.InGameHarness
             for (var lobby = 0; lobby < lobbies && !aborted; lobby++)
             {
                 yield return Host(lobby);
+                if (aborted)
+                {
+                    break;
+                }
+                if (lobby == 0)
+                {
+                    Checks.CheckDiscoveryWritten();
+                }
+                WeatherChecks.CheckLobby(lobby);
                 var days = lobby == 0 ? scenario.Days : scenario.SecondLobbyDays;
                 for (var day = 0; day < days && !aborted; day++)
                 {
@@ -224,6 +233,7 @@ namespace SpawnControl.InGameHarness
             }
             finished = true;
             StopAllCoroutines();
+            WeatherChecks.CheckDraws();
             watcher.Report();
             var network = NetworkManager.Singleton;
             Report.Info($"DONE scenario {scenario.Name}: {Report.Passed} passed, {Report.Failed} failed. Host: {(network != null && network.IsServer)}.");

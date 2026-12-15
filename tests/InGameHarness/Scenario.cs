@@ -94,6 +94,12 @@ namespace SpawnControl.InGameHarness
 
         /// <summary>Nest enemies the config places in the inside pool: inside nests at landing, inside spawns use them.</summary>
         [JsonProperty("inside_nests")] public InsideNestExpectations InsideNests;
+
+        /// <summary>
+        /// The weather keys the config lists in the scenario moon's weather_candidates, all installed: the moon's weather
+        /// list SpawnControl writes, the weathers drawn for it, and the lists put back at the menu and before the next lobby.
+        /// </summary>
+        [JsonProperty("weather_candidates")] public List<string> WeatherCandidates;
     }
 
     internal sealed class InsideNestExpectations

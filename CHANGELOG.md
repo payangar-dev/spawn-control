@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Weather candidates per moon: `weather_candidates` lists the weathers a moon can draw, clear weather always included, vanilla or modded, including weathers the moon never had (Dust Clouds, which no vanilla moon uses, is `lethal_company:rolling_ground_fog`). `[]` keeps a moon clear. A weather added to a moon takes its values from the first moon, by key, that has it, else WeatherRegistry's defaults. Set for the whole lobby, from the host's config on every machine.
+- WeatherRegistry is now required.
+- The discovery file is written in the lobby, by the host only. It used to be written at the first landing of the game on every machine, a stall of several seconds on a large profile.
+
 ## 1.2.0
 
 - Enemy settings per interior: an enemy's `overrides` also take `"moon|interior"` and `"moon|interior|weather"` keys, for `power`, `max_per_day` and `hours`. Precedence, field by field: `moon|interior|weather`, `moon|interior`, `moon|weather`, `weather`, then the enemy's own value. The `overrides` of an enemy's pool block (hours only) take the same keys, in the same order. Resolved at landing with the day's interior and weather.

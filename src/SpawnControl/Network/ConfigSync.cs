@@ -9,7 +9,7 @@ namespace SpawnControl.Network
 {
     /// <summary>
     /// Sends the host's config to the clients through an NGO named message, so that what must match on every
-    /// machine (the interior, the order of the enemy lists) is computed from the same config.
+    /// machine (the interior, the order of the enemy lists, the moons' weather lists) is computed from the same config.
     /// </summary>
     /// <remarks>
     /// The host sends its config when a client has joined (after its scene synchronization, late joiners included)
@@ -52,6 +52,10 @@ namespace SpawnControl.Network
                 return;
             }
             ConfigStore.Refresh();
+            // From now on WeatherRegistry draws from the lists of this config; a client writes the same ones when it
+            // receives it, before the landing reads them.
+            Landing.WeatherCandidates.Apply();
+            Landing.WeatherCandidates.WarnIfNotListed(StartOfRound.Instance.currentLevel);
             var clients = network.ConnectedClientsIds.Where(id => id != network.LocalClientId).ToList();
             if (clients.Count > 0)
             {
@@ -125,6 +129,9 @@ namespace SpawnControl.Network
             }
             // Logs the config's summary and hash when it differs from the one applied before.
             ConfigStore.UseHostConfig(json, hash);
+            // Every time, not only when the config changed: the challenge file, known only once connected, may have
+            // changed what applies (WeatherCandidates.Apply leaves the lists alone when nothing changed).
+            Landing.WeatherCandidates.Apply();
             problem = Handshake.InteriorMismatch(interiors, InstalledInteriors(ConfigStore.Current));
             if (problem != null)
             {

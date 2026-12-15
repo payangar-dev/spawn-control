@@ -7,13 +7,15 @@ using Dawn;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 using SpawnControl.Core;
+using Unity.Netcode;
 
 namespace SpawnControl.Content
 {
     /// <summary>
     /// Writes spawn-control.discovery.json next to the config: what is installed, with the values observed, so
-    /// that a config can be written for it. The file sets nothing. Written once per game start, as soon as
-    /// DawnLib's registries are frozen and the game objects it reads exist.
+    /// that a config can be written for it. The file sets nothing. Written once per game start, on the host, in the
+    /// lobby, as soon as DawnLib's registries are frozen and the game objects it reads exist. Writing it takes seconds
+    /// on a large profile: never on a client, never during a landing.
     /// </summary>
     internal static class DiscoveryWriter
     {
@@ -30,10 +32,11 @@ namespace SpawnControl.Content
             "The weeds pool has one list for every moon and a power budget of 4 hardcoded in the game.",
         };
 
-        /// <summary>Writes the file if it was not written yet and everything it reads is ready. Never throws.</summary>
+        /// <summary>Writes the file if this machine hosts, it was not written yet and everything it reads is ready. Never throws.</summary>
         public static void TryWrite()
         {
-            if (written)
+            var network = NetworkManager.Singleton;
+            if (written || network == null || !network.IsServer)
             {
                 return;
             }
@@ -41,7 +44,7 @@ namespace SpawnControl.Content
             {
                 var index = ContentIndex.Get();
                 if (index == null || RoundManager.Instance == null || StartOfRound.Instance == null || TimeOfDay.Instance == null
-                    || (Dependencies.IsLoaded(Dependencies.WeatherRegistry) && !WeatherRegistryCompat.IsReady()))
+                    || !WeatherRegistryCompat.IsReady())
                 {
                     return;
                 }
@@ -87,10 +90,7 @@ namespace SpawnControl.Content
                     .Select(m => new JProperty(m.Key.ToString(), Moon(index, m, grid, unresolved)))),
                 ["weeds"] = List(index, RoundManager.Instance.WeedEnemies, "weeds", unresolved),
             };
-            if (Dependencies.IsLoaded(Dependencies.WeatherRegistry))
-            {
-                root["weather_registry"] = WeatherRegistryCompat.Describe();
-            }
+            root["weather_registry"] = WeatherRegistryCompat.Describe();
             root["unresolved_enemies"] = new JArray(unresolved.Cast<object>().ToArray());
             return root;
         }

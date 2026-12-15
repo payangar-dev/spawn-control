@@ -13,6 +13,9 @@ namespace SpawnControl.Core
 
         public const char ComboSeparator = '|';
 
+        /// <summary>DawnLib's key of clear weather (WeatherKeys.None), which no WeatherEffect stands for.</summary>
+        public const string ClearWeather = "lethal_company:none";
+
         /// <summary>Key of a two-part combo entry: "moon|interior" or "moon|weather".</summary>
         public static string Combo(string moon, string context) => moon + ComboSeparator + context;
 
