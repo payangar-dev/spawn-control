@@ -61,6 +61,7 @@ Unknown keys are errors, so a typo never goes unnoticed. JSON comments (`//`, `/
 | Key | Value |
 |---|---|
 | `interiors` | Interior key to weight (whole number, 0 to 100000). Only the listed interiors can appear on the moon. At least one weight must be above 0. Interiors that are not installed are skipped; if none is installed, the game picks as usual. Every player must have the same listed interiors installed as the host: a player who does not is sent back to the menu with the differences. Not applied on the challenge moon. |
+| `weather_candidates` | Weather keys the moon can draw, besides clear weather. See [Weather candidates](#weather-candidates). |
 | `wave_interval_hours` | Game hours between two spawn waves, whole number from 1 to 24. |
 | `forced_enemy` | The moon's forced enemy (the game's `specialEnemyRarity`). `{ "enemy": key, "chance": 0 to 1 }` sets it, `null` removes it. While the enemy can still be drawn, it gets `chance` of every inside draw in place of its own weight; at 1 it takes every draw and every wave has at least one draw; at 0 it keeps its own weight. The game only applies it to an enemy of the moon's inside pool whose weight is above 0 at that moment: give the enemy an inside weight on the moon if the game does not. |
 | `pools` | Settings per pool: `inside`, `outside` (night, outside), `daytime` (day, outside), `weeds` (enemies born from mold patches, outside). |
@@ -92,9 +93,23 @@ Each pool accepts:
 
 A moon's `weathers` maps a weather key to settings for the days the moon has that weather. A weather block takes `wave_interval_hours`, `forced_enemy` and `pools`, with the same values as on the moon. Each value replaces the moon's own, field by field: the weather block's value, else the moon's, else the game's. A block that only sets `pools.outside.power` keeps the moon's `per_wave`, `max_per_day` and `exclusive` for that pool and everything else. To undo a moon setting on a weather, write it in the block: `"forced_enemy": null` removes the forced enemy, `"exclusive": false` opens the pool, `"hours": null` lets the pool's enemies spawn at any time.
 
-`interiors` is refused in a weather block: the interior does not depend on the weather.
+`interiors` and `weather_candidates` are refused in a weather block: neither depends on the weather.
 
 The weather is the day's weather, decided in orbit before the lever is pulled and the same for every player. Everything is applied at landing with it; a weather that changes during the day changes nothing that day.
+
+### Weather candidates
+
+```json
+"lethal_company:offense": {
+  "weather_candidates": ["lethal_company:rolling_ground_fog", "lethal_company:eclipsed", "weather_registry:heatwave"]
+}
+```
+
+`weather_candidates` replaces the weathers the moon can draw: only the listed ones can come up, plus clear weather, which WeatherRegistry always keeps possible. `[]` leaves clear weather only. Without the key, the moon keeps its own weathers. WeatherRegistry still draws with its own weights: the list only decides which weathers take part. Clear weather (`lethal_company:none`) need not be listed. Dust Clouds, a vanilla weather no vanilla moon uses, is `lethal_company:rolling_ground_fog`.
+
+Each weather comes with values the game reads at landing: how far one sees in the fog, the flood's water height, the eclipse's minimum spawns per wave. A listed weather the moon already has keeps its own. A weather the moon does not have takes those of the first moon that has it, moons sorted by key, else WeatherRegistry's defaults for it (0 for a vanilla weather no moon has, such as Dust Clouds). Flood heights borrowed from another moon may not suit the terrain.
+
+A key that is not installed is skipped and reported in the log; if none of the listed weathers is installed, the moon keeps its own weathers. Each moon's list is set when the lobby opens, before WeatherRegistry draws the weathers, and holds for the whole lobby; the host's config applies to every player. A list edited between two days is read when the lever is pulled and applies from the weathers drawn at the end of that day. If the edit removes the weather a moon already has that day, landing there finds no values for it: the log warns when the lever is pulled. Not applied on the challenge file.
 
 ## Enemies
 
@@ -315,3 +330,27 @@ On Experimentation, the Aloe can come twice a day in Expanded Facility and in Su
 - The Aloe's `max_per_day` of 1 applies on every moon and in every interior the overrides do not name, on Experimentation and elsewhere.
 - No weather is named, so the overrides hold whatever the weather. An override such as `"lethal_company:experimentation|genericinteriorsdrandss:substationflow|lethal_company:eclipsed"` would win over them on an eclipsed day.
 - The example only sets maximums: the Aloe still needs an inside weight on Experimentation to spawn there (the game's or one set in `inside.moons`), and the two interiors must be able to appear on the moon (its `interiors` table). Expanded Facility and Substation come from mods; the Thumper is `lethal_company:crawler`. The discovery file lists the keys installed in your profile.
+
+## Example: weather candidates
+
+Offense draws among Dust Clouds, an eclipse and a heatwave, or clear weather; Experimentation is always clear.
+
+```json
+{
+  "schema": "spawn-control",
+  "schema_version": 1,
+  "moons": {
+    "lethal_company:offense": {
+      "weather_candidates": ["lethal_company:rolling_ground_fog", "lethal_company:eclipsed", "weather_registry:heatwave"]
+    },
+    "lethal_company:experimentation": {
+      "weather_candidates": []
+    }
+  }
+}
+```
+
+- Every other weather of Offense is out of its draw, and the three listed ones are in, whether Offense had them or not. WeatherRegistry's weights decide how often each comes up.
+- No vanilla moon has Dust Clouds: Offense gets it with WeatherRegistry's values for it. A listed weather Offense lacks but other moons have (the eclipse, if so) comes with the values of the first of them by key.
+- `[]` leaves Experimentation clear weather only, every day.
+- The heatwave comes from a WeatherRegistry weather mod (`weather_registry`); the discovery file lists the weather keys installed in your profile.

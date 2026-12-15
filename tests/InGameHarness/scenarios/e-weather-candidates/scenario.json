@@ -1,0 +1,10 @@
+{
+  "name": "e-weather-candidates",
+  "moon": "lethal_company:offense",
+  "time_speed": 10,
+  "days": 2,
+  "second_lobby_days": 1,
+  "expect": {
+    "weather_candidates": ["lethal_company:rolling_ground_fog", "lethal_company:eclipsed", "weather_registry:heatwave"]
+  }
+}

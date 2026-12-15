@@ -95,6 +95,7 @@ namespace SpawnControl.Core
                     }
                 }
                 refs.Weathers.UnionWith(moon.Value.Weathers.Keys);
+                refs.Weathers.UnionWith(moon.Value.WeatherCandidates ?? Enumerable.Empty<string>());
             }
             foreach (var enemy in config.Enemies)
             {

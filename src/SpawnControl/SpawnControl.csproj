@@ -24,8 +24,10 @@
     <Reference Include="$(BepInExProfileDir)\core\0Harmony.dll" Private="false" />
     <Reference Include="$(BepInExProfileDir)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.dll" Private="false" />
     <Reference Include="$(BepInExProfileDir)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.interfaces.dll" Private="false" />
-    <!-- Soft dependencies: only touch their types from classes loaded after a presence check. -->
     <Reference Include="$(BepInExProfileDir)\plugins\mrov-WeatherRegistry\WeatherRegistry.dll" Private="false" />
+    <!-- WeatherRegistry's events are MrovLib types; MrovLib comes with WeatherRegistry. -->
+    <Reference Include="$(BepInExProfileDir)\plugins\mrov-MrovLib\MrovLib.dll" Private="false" />
+    <!-- Soft dependencies: only touch their types from classes loaded after a presence check. -->
     <Reference Include="$(BepInExProfileDir)\plugins\IAmBatby-LethalLevelLoader\LethalLevelLoader.dll" Private="false" />
   </ItemGroup>
 

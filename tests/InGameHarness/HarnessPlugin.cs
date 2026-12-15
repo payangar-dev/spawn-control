@@ -32,6 +32,7 @@ namespace SpawnControl.InGameHarness
             {
                 scenario = Scenario.Load(Path.Combine(Path.GetDirectoryName(Info.Location) ?? ".", "scenario.json"));
                 Checks.Init(scenario);
+                WeatherChecks.Init();
             }
             catch (Exception e)
             {

@@ -38,7 +38,10 @@ namespace SpawnControl.Landing
         /// <summary>Map seed, moon and weather of today's first landing; null once the day ended.</summary>
         private static (int seed, string moon, string weather)? landing;
 
-        /// <summary>Loads the config and writes the discovery file as soon as the content is known (in the lobby).</summary>
+        /// <summary>
+        /// Loads the config and, on the host, writes the discovery file as soon as the content is known, in the lobby.
+        /// Called more than once per lobby: every step does its work once.
+        /// </summary>
         public static void Prepare()
         {
             DiscoveryWriter.TryWrite();
@@ -71,7 +74,6 @@ namespace SpawnControl.Landing
                 Log.Warning("DawnLib's registries are not frozen yet: the config is not applied to this landing.");
                 return;
             }
-            DiscoveryWriter.TryWrite();
             // Not read again here: the host read it when the lever was pulled and sent that very config to the clients.
             var config = ConfigStore.Current;
             CheckConfig(config, index);

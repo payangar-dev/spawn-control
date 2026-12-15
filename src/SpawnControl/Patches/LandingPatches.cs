@@ -55,13 +55,51 @@ namespace SpawnControl.Patches
         /// <summary>Back to the main menu: leaving the lobby or being disconnected in the middle of a day.</summary>
         [HarmonyPatch(typeof(MenuManager), "Start")]
         [HarmonyPostfix]
-        private static void AfterMenuStart() => Restore();
+        private static void AfterMenuStart()
+        {
+            Restore();
+            RestoreWeatherLists();
+        }
 
-        /// <summary>DawnLib freezes its weather registry in Terminal.Start: the content is usually known from here, in the lobby.</summary>
+        /// <summary>
+        /// Every machine, before WeatherRegistry rebuilds every moon's weather list in its Terminal.Start postfix: it keeps a
+        /// vanilla weather it finds in a list, so the moons get their own lists back first. Terminal.Start also runs again
+        /// within a lobby (LobbyControl's "lobby load").
+        /// </summary>
+        [HarmonyPatch(typeof(Terminal), "Start")]
+        [HarmonyPrefix]
+        [HarmonyPriority(Priority.First)]
+        private static void BeforeTerminalStart() => RestoreWeatherLists();
+
+        /// <summary>
+        /// DawnLib freezes its weather registry in a MonoMod hook around Terminal.Start, after every Harmony patch of it:
+        /// on the first lobby the content is known only once that hook ran (<see cref="AfterDawnLibWeathersFrozen"/>),
+        /// on later lobbies it is known from here.
+        /// </summary>
         [HarmonyPatch(typeof(Terminal), "Start")]
         [HarmonyPostfix]
         [HarmonyPriority(Priority.Last)]
-        private static void AfterTerminalStart()
+        private static void AfterTerminalStart() => PrepareInLobby();
+
+        /// <summary>
+        /// First lobby of the process, every machine: DawnLib froze its weather registry (LethalContent.Weathers.OnFreeze),
+        /// the last of its registries, so the content is known, still in the lobby.
+        /// </summary>
+        internal static void AfterDawnLibWeathersFrozen()
+        {
+            try
+            {
+                WeatherCandidates.AfterDawnLibWeathersFrozen();
+            }
+            catch (Exception e)
+            {
+                Log.Error("Checking the weather keys once DawnLib registered them failed: " + e);
+            }
+            PrepareInLobby();
+        }
+
+        // Not named Prepare: Harmony would run a method of that name as the class's HarmonyPrepare callback.
+        private static void PrepareInLobby()
         {
             try
             {
@@ -70,6 +108,18 @@ namespace SpawnControl.Patches
             catch (Exception e)
             {
                 Log.Error("Preparing the config failed: " + e);
+            }
+        }
+
+        private static void RestoreWeatherLists()
+        {
+            try
+            {
+                WeatherCandidates.Restore();
+            }
+            catch (Exception e)
+            {
+                Log.Error("Putting the moons' weather lists back failed: " + e);
             }
         }
 

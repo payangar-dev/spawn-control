@@ -26,5 +26,6 @@
     <Reference Include="$(BepInExProfileDir)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.dll" Private="false" />
     <Reference Include="$(BepInExProfileDir)\plugins\TeamXiaolan-DawnLib\DawnLib\com.github.teamxiaolan.dawnlib.interfaces.dll" Private="false" />
     <Reference Include="$(BepInExProfileDir)\plugins\mrov-WeatherRegistry\WeatherRegistry.dll" Private="false" />
+    <Reference Include="$(BepInExProfileDir)\plugins\mrov-MrovLib\MrovLib.dll" Private="false" />
   </ItemGroup>
 </Project>
